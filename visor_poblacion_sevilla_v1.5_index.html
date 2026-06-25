@@ -1,0 +1,1978 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Visor de impacto poblacional · GUMA Sevilla · v1.5</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+<style>
+  :root {
+    --bg:#15171c; --panel:#1d2027; --panel2:#262a33; --line:#2f3441;
+    --txt:#e4e6eb; --muted:#8a8f9c; --dim:#5e6371;
+    --orange:#F2A900; --green:#16c784; --red:#e6492d; --blue:#3aa6ff;
+    --purple:#b48bff; --yellow:#ffd166; --carmesi:#A6093D;
+  }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:13px; }
+  #app { display:grid; grid-template-columns: 1fr 340px; height:100%; }
+  #map-wrap { position:relative; height:100%; }
+  #map { height:100%; background:var(--bg); }
+  #sidebar { background:var(--panel); border-left:1px solid var(--line); overflow:auto; }
+
+  .header { padding:14px 16px; border-bottom:1px solid var(--line); }
+  .header h1 { margin:0 0 2px; font-size:17px; font-weight:700; color:#fff; }
+  .header .sub { font-size:11px; color:var(--muted); letter-spacing:.4px; text-transform:uppercase; }
+  .pill { display:inline-block; background:var(--panel2); border:1px solid var(--line); padding:5px 9px;
+    border-radius:6px; margin-top:8px; font-size:11px; color:var(--green); }
+
+  .section { padding:12px 16px; border-bottom:1px solid var(--line); }
+  .section h2 { margin:0 0 8px; font-size:10px; font-weight:600; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.8px; display:flex; justify-content:space-between; align-items:center; }
+  .section h2 .h-action { font-size:10px; color:var(--blue); cursor:pointer; text-transform:none; letter-spacing:0; font-weight:500; }
+  .section h2 .h-action:hover { color:var(--orange); }
+
+  .kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .kpi { background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  .kpi .label { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; margin-bottom:3px; }
+  .kpi .value { font-size:18px; font-weight:700; font-variant-numeric: tabular-nums; line-height:1.1; }
+
+  .bignum { background:linear-gradient(180deg, rgba(248,136,23,0.08), transparent);
+    border:1px solid rgba(248,136,23,0.3); border-radius:8px; padding:10px 12px; text-align:center; }
+  .bignum .label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  .bignum .value { font-size:36px; font-weight:800; color:var(--orange);
+    font-variant-numeric: tabular-nums; line-height:1.1; margin:2px 0; }
+  .bignum .sublabel { font-size:11px; color:var(--muted); }
+  .hm-badge { margin-top:8px; padding:6px 10px; background:rgba(230,73,45,0.12);
+    border:1px solid rgba(230,73,45,0.45); border-radius:6px;
+    display:flex; justify-content:space-between; align-items:center; }
+  .hm-badge .hm-l { font-size:10px; color:var(--red); text-transform:uppercase; letter-spacing:.6px; font-weight:600; }
+  .hm-badge .hm-v { font-size:20px; font-weight:800; color:var(--red); font-variant-numeric: tabular-nums; }
+
+  .btn-row { display:flex; gap:6px; flex-wrap:wrap; }
+  .btn { background:var(--panel2); border:1px solid var(--line); color:var(--txt);
+    padding:6px 10px; border-radius:5px; font-size:11px; cursor:pointer; flex:1 1 auto; min-width:0; }
+  .btn:hover { background:#2e333e; }
+  .btn.active { background:var(--orange); border-color:var(--orange); color:#fff; font-weight:600; }
+  .btn.secondary.active { background:var(--blue); border-color:var(--blue); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+
+  table.bd { width:100%; border-collapse:collapse; font-size:12px; }
+  table.bd td { padding:4px 2px; border-bottom:1px solid var(--line); }
+  table.bd td:last-child { text-align:right; font-variant-numeric: tabular-nums; color:#fff; font-weight:500; }
+  table.bd td:first-child { color:var(--muted); }
+
+  .leaflet-control-layers { background:var(--panel)!important; color:var(--txt)!important;
+    border:1px solid var(--line)!important; }
+  .leaflet-control-layers-expanded { padding:8px 10px!important; }
+  .leaflet-control-layers label { font-size:12px!important; }
+  .leaflet-control-zoom a { background:var(--panel)!important; color:var(--txt)!important;
+    border-color:var(--line)!important; }
+
+  .muted { color:var(--muted); font-size:11px; line-height:1.4; }
+  .footer { padding:10px 16px; color:var(--dim); font-size:10px; }
+
+  .upload-zone { border:1px dashed var(--line); border-radius:6px; padding:10px;
+    text-align:center; background:var(--panel2); cursor:pointer; transition:border-color .15s; }
+  .upload-zone:hover { border-color:var(--orange); }
+  .upload-zone.dragover { border-color:var(--orange); background:rgba(248,136,23,0.08); }
+  .upload-zone .icon { font-size:18px; color:var(--orange); }
+  .upload-zone .hint { font-size:10px; color:var(--muted); margin-top:4px; }
+  #file-input { display:none; }
+
+  .toast { position:fixed; bottom:14px; left:14px; background:#222; color:#fff; padding:10px 14px;
+    border-radius:6px; border:1px solid var(--line); font-size:12px; z-index:9999; max-width:380px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.5); }
+  .toast.err { border-color:var(--red); color:#ffd9d2; }
+  .toast.ok  { border-color:var(--green); color:#c8f5dd; }
+
+  .lasso-active { cursor:crosshair!important; }
+  .lasso-active .leaflet-grab { cursor:crosshair!important; }
+
+  /* Floating tools bar inside map */
+  .floating-tools { position:absolute; top:14px; left:60px; z-index:600;
+    background:rgba(29,32,39,0.92); backdrop-filter: blur(6px);
+    border:1px solid var(--line); border-radius:8px; padding:6px; display:flex; gap:4px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.5); }
+  .ft-btn { background:transparent; border:1px solid transparent; color:var(--txt);
+    padding:6px 10px; font-size:12px; border-radius:5px; cursor:pointer; min-width:36px; }
+  .ft-btn:hover { background:var(--panel2); border-color:var(--line); }
+  .ft-btn.active { background:var(--orange); border-color:var(--orange); color:#fff; }
+
+  /* Buscador de direcciones (Nominatim) */
+  .search-box { position:absolute; top:60px; right:14px; z-index:650; width:300px;
+    background:rgba(29,32,39,0.95); backdrop-filter:blur(6px);
+    border:1px solid var(--line); border-radius:8px; padding:6px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.5); }
+  .search-box input { width:100%; background:var(--panel2); border:1px solid var(--line);
+    color:var(--txt); padding:7px 10px 7px 28px; border-radius:5px; font-size:12px;
+    box-sizing:border-box; outline:none; }
+  .search-box input:focus { border-color:var(--orange); }
+  .search-box .ico { position:absolute; top:14px; left:14px; color:var(--muted); font-size:14px; pointer-events:none; }
+  .search-box .results { max-height:260px; overflow:auto; margin-top:6px; }
+  .search-box .result-item { padding:6px 8px; cursor:pointer; border-radius:4px; font-size:11px;
+    color:var(--txt); line-height:1.35; }
+  .search-box .result-item:hover { background:var(--panel2); color:var(--orange); }
+  .search-box .result-item .sub { font-size:10px; color:var(--muted); margin-top:2px; }
+
+  /* Export popover */
+  .export-popover { position:absolute; z-index:700; background:rgba(29,32,39,0.97);
+    backdrop-filter:blur(6px); border:1px solid var(--line); border-radius:8px;
+    padding:6px; min-width:220px; box-shadow:0 6px 18px rgba(0,0,0,0.6); }
+  .export-popover .head { font-size:10px; color:var(--muted); text-transform:uppercase;
+    letter-spacing:.6px; padding:4px 8px 6px; }
+  .export-popover button { display:block; width:100%; text-align:left;
+    background:transparent; border:0; color:var(--txt); padding:8px 10px;
+    font-size:12px; border-radius:5px; cursor:pointer; }
+  .export-popover button:hover { background:var(--panel2); color:var(--orange); }
+  .export-popover button .sub { display:block; font-size:10px; color:var(--muted); margin-top:2px; }
+
+  /* Modal */
+  .modal-back { position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:2000; display:none;
+    justify-content:center; align-items:center; padding:20px; }
+  .modal-back.open { display:flex; }
+  .modal { background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    max-width:1100px; width:100%; max-height:92vh; display:flex; flex-direction:column; overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,0.6); }
+  .modal-head { padding:12px 18px; border-bottom:1px solid var(--line); display:flex;
+    justify-content:space-between; align-items:center; }
+  .modal-head h3 { margin:0; font-size:15px; font-weight:600; }
+  .modal-head .x { background:transparent; border:0; color:var(--muted); font-size:22px;
+    cursor:pointer; line-height:1; padding:0 4px; }
+  .modal-head .x:hover { color:var(--red); }
+  .modal-body { padding:18px; overflow:auto; flex:1; }
+
+  /* Charts grid */
+  .chart-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .chart-card { background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+    padding:10px 12px; }
+  .chart-card h4 { margin:0 0 6px; font-size:11px; color:var(--muted); text-transform:uppercase;
+    letter-spacing:.6px; font-weight:600; }
+  .chart-card canvas { max-width:100%; height:240px!important; }
+
+  /* Saved selections (compare) */
+  .saved-grid { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
+  .saved-item { background:var(--panel2); border:1px solid var(--line); border-radius:6px;
+    padding:8px 10px; display:flex; justify-content:space-between; align-items:center; }
+  .saved-item .info { font-size:12px; }
+  .saved-item .info b { color:#fff; }
+  .saved-item .actions { display:flex; gap:4px; }
+  .saved-item button { background:transparent; border:1px solid var(--line); color:var(--muted);
+    padding:3px 8px; border-radius:4px; cursor:pointer; font-size:11px; }
+  .saved-item button:hover { color:var(--txt); border-color:var(--orange); }
+  .saved-item button.del:hover { color:var(--red); border-color:var(--red); }
+
+  /* Compare table */
+  table.cmp { width:100%; border-collapse:collapse; font-size:12px; }
+  table.cmp th, table.cmp td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  table.cmp th { color:var(--muted); font-weight:500; font-size:10px; text-transform:uppercase; letter-spacing:.4px; }
+  table.cmp td.num { text-align:right; font-variant-numeric: tabular-nums; }
+  table.cmp tbody tr:hover { background:rgba(255,255,255,0.02); }
+  table.cmp .group td { background:var(--panel2); color:var(--muted); font-size:10px;
+    text-transform:uppercase; letter-spacing:.4px; padding:4px 8px; }
+
+  /* Save selection bar (above selection KPI) */
+  .save-bar { display:flex; gap:6px; margin-top:6px; }
+  .save-bar input { flex:1; background:var(--panel2); border:1px solid var(--line); color:var(--txt);
+    padding:6px 8px; border-radius:5px; font-size:11px; }
+  .save-bar input:focus { outline:none; border-color:var(--orange); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map-wrap">
+    <div id="map"></div>
+
+    <div class="floating-tools">
+      <button class="ft-btn" id="ft-dashboard" title="Dashboard con gráficos">📊 Dashboard</button>
+      <button class="ft-btn" id="ft-table"     title="Tabla por sección censal">📋 Tabla</button>
+      <button class="ft-btn" id="ft-density"   title="Mapa de densidad poblacional">🌡 Densidad</button>
+      <button class="ft-btn" id="ft-portales"  title="Mostrar portales CDAU como puntos">📍 Portales</button>
+      <button class="ft-btn" id="ft-compare"   title="Comparar selecciones guardadas">⚖ Comparar <span id="ft-compare-count" style="color:var(--orange);"></span></button>
+      <button class="ft-btn" id="ft-export"    title="Exportar polígono y resultados a GeoJSON/GPKG/SHP">📦 Export</button>
+      <button class="ft-btn" id="ft-pdf"       title="Exportar análisis a PDF">📄 PDF</button>
+      <button class="ft-btn" id="ft-link"      title="Copiar URL con esta selección">🔗 Link</button>
+      <button class="ft-btn" id="ft-pleno"     title="Modo presentación / pleno">🖥 Pleno</button>
+      <button class="ft-btn" id="ft-reset"     title="Reiniciar visor">↻ Reset</button>
+      <button class="ft-btn" id="ft-help"      title="Ayuda y metodología">❔ Ayuda</button>
+    </div>
+
+    <div class="search-box" id="search-box">
+      <span class="ico">🔍</span>
+      <input id="search-input" type="text" placeholder="Buscar dirección, calle o lugar..." autocomplete="off" />
+      <div class="results" id="search-results" style="display:none;"></div>
+    </div>
+
+    <div class="export-popover" id="export-popover" style="display:none;">
+      <div class="head">Exportar selección actual</div>
+      <button data-fmt="geojson">GeoJSON <span class="sub">.geojson · siempre disponible</span></button>
+      <button data-fmt="gpkg">GeoPackage <span class="sub">.gpkg · requiere servidor avanzado</span></button>
+      <button data-fmt="shp">Shapefile <span class="sub">.zip · requiere servidor avanzado</span></button>
+    </div>
+
+    <button id="exit-pleno" style="display:none; position:absolute; top:14px; right:14px; z-index:700;
+      background:rgba(230,73,45,0.95); color:#fff; border:0; padding:8px 14px; border-radius:6px;
+      font-size:12px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.5);">⤴ Salir pleno</button>
+
+    <div id="density-legend" style="display:none; position:absolute; bottom:30px; left:14px; z-index:600;
+      background:rgba(29,32,39,0.95); border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+      font-size:11px; box-shadow:0 6px 18px rgba(0,0,0,0.5);">
+      <div style="font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; margin-bottom:6px;">
+        Densidad (hab/ha)
+      </div>
+      <div id="density-scale"></div>
+    </div>
+  </div>
+
+  <aside id="sidebar">
+    <div class="header">
+      <h1>Impacto Poblacional</h1>
+      <div class="sub">SIG · Sevilla · Secciones censales 2025</div>
+      <span class="pill">Padrón INE 2025 · Anuario Estadístico Ayto. · SEVILLA25 InAtlas · CDAU · Catastro · CDU Urbanismo</span>
+    </div>
+
+    <div class="section">
+      <h2>Balance global <span class="h-action" id="dist-csv" title="Descargar población oficial INE por distrito (CSV)">distritos · CSV</span></h2>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="label" id="kpi-totalpop-label">Pob. total · Padrón INE 2025</div><div class="value" id="kpi-totalpop">—</div></div>
+        <div class="kpi"><div class="label">Secciones</div><div class="value" id="kpi-secs">—</div></div>
+        <div class="kpi"><div class="label">Portales residenciales</div><div class="value" id="kpi-portales">—</div></div>
+        <div class="kpi"><div class="label">Renta media €/hogar</div><div class="value" id="kpi-renta">—</div></div>
+      </div>
+      <div id="src-badge" style="margin-top:8px; display:flex; align-items:center; gap:7px;
+        background:rgba(58,166,255,0.10); border:1px solid rgba(58,166,255,0.35);
+        border-radius:6px; padding:7px 10px; font-size:11px; line-height:1.4; color:var(--txt);">
+        <span id="src-badge-dot" style="width:9px; height:9px; border-radius:50%; background:#3aa6ff; flex:0 0 auto;"></span>
+        <span id="src-badge-txt"><b>Población oficial al 01/01/2025</b> según el Instituto Nacional de Estadística, sometida a un proceso de depuración y cotejo con registros administrativos de referencia.</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Selección actual <span class="h-action" id="save-show">+ guardar</span></h2>
+      <div class="bignum">
+        <div class="label">Personas afectadas</div>
+        <div class="value" id="big-pop">—</div>
+        <div class="sublabel" id="big-pct">dibuja, lazo, clic en colegio o carga capa</div>
+        <div class="hm-badge"><span class="hm-l">H + M</span><span class="hm-v" id="big-hm">—</span></div>
+      </div>
+      <div class="kpi-grid" style="margin-top:8px;">
+        <div class="kpi"><div class="label">Área</div><div class="value" id="sel-area">—</div></div>
+        <div class="kpi"><div class="label">Secciones</div><div class="value" id="sel-secs">—</div></div>
+      </div>
+      <div id="nodata-warn" style="display:none; margin-top:8px; padding:8px 10px;
+        background:rgba(230,73,45,0.12); border-left:3px solid var(--red);
+        border-radius:4px; color:#ffd9d2; font-size:11px; line-height:1.45;"></div>
+      <div class="save-bar" id="save-bar" style="display:none;">
+        <input id="save-name" type="text" placeholder="Nombre (ej. Colegio Santa Ana, Microparking C/Feria)" />
+        <button class="btn" id="save-confirm">Guardar</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Dibujo</h2>
+      <div class="btn-row">
+        <button class="btn" id="btn-poly">▱ Polígono</button>
+        <button class="btn" id="btn-rect">▭ Rectángulo</button>
+        <button class="btn" id="btn-circle">◯ Círculo</button>
+        <button class="btn" id="btn-lasso">✏ Lazo</button>
+      </div>
+      <div class="btn-row" style="margin-top:6px;">
+        <button class="btn" id="btn-clear">✕ Limpiar selección</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Área de influencia</h2>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="btn secondary active" id="btn-buf-circ" title="Buffer circular (distancia recta)">⊙ Circular</button>
+        <button class="btn secondary" id="btn-buf-iso" title="Isócrona peatonal real siguiendo calles (Valhalla / OSM)">🚶 Isócrona</button>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <input id="buf-value" type="number" min="0" max="5000" step="50" value="300"
+          style="width:80px; background:var(--panel2); border:1px solid var(--line); color:var(--txt);
+          padding:6px 8px; border-radius:5px; font-size:12px;" />
+        <span class="muted" id="buf-unit">m</span>
+        <button class="btn" id="buf-apply">+ aplicar</button>
+        <button class="btn" id="buf-clear" title="Volver al ámbito original">∅</button>
+      </div>
+      <div class="muted" id="buf-help" style="margin-top:6px;">Sin buffer. Aplica un radio (modo circular) o un tiempo a pie (modo isócrona) para extender la zona de análisis.</div>
+    </div>
+
+    <div class="section">
+      <h2>Cargar capa como ámbito</h2>
+      <label for="file-input" class="upload-zone" id="upload-zone">
+        <div class="icon">📁</div>
+        <div>Arrastra archivo o haz clic</div>
+        <div class="hint">.geojson · .json · .zip (shp) · .gpkg · .kml</div>
+      </label>
+      <input id="file-input" type="file" accept=".geojson,.json,.zip,.gpkg,.kml" />
+    </div>
+
+    <div class="section">
+      <h2>Método de cálculo</h2>
+      <div class="btn-row">
+        <button class="btn secondary active" id="btn-mode-area">Por área</button>
+        <button class="btn secondary" id="btn-mode-portales" title="Reparto ponderado por viviendas residenciales (Catastro+CDAU)">Por viviendas residenciales</button>
+      </div>
+      <div class="muted" id="mode-help" style="margin-top:6px;">Reparto proporcional al área de cada sección censal.</div>
+    </div>
+
+    <div class="section">
+      <h2>Fuente del recuento de población</h2>
+      <div class="btn-row">
+        <button class="btn secondary active" id="btn-src-padron" title="Recuento calibrado al padrón oficial INE 2025 (700.324 hab.). Recomendado para informes.">Oficial · Padrón INE 2025</button>
+      </div>
+      <div class="muted" style="margin-top:8px; font-size:10.5px; text-transform:uppercase; letter-spacing:.4px; color:var(--soft);">Avanzado · solo comparativa</div>
+      <div class="btn-row" style="margin-top:4px;">
+        <button class="btn secondary" id="btn-src-inatlas" title="Datos crudos del proveedor InAtlas SEVILLA25 (522 secciones). Subestima −4,3% vs INE; útil solo para análisis comparativo.">InAtlas (crudo)</button>
+      </div>
+      <div class="muted" id="src-help" style="margin-top:8px;">Recuento calibrado al padrón oficial INE 2025 (700.324 hab.).</div>
+      <div class="muted" id="src-warn" style="margin-top:6px; display:none; color:var(--orange);"></div>
+      <div class="muted" style="margin-top:8px; font-size:10.5px; line-height:1.45; color:var(--soft);">
+        Solo cambia el <b>recuento de población</b>. El resto de variables (extranjeros, gasto, presencia diaria…) son de InAtlas y no se ven afectadas.
+      </div>
+    </div>
+
+    <div class="section" id="sec-demo" style="display:none;">
+      <h2>Demografía</h2>
+      <table class="bd" id="tbl-demo"></table>
+    </div>
+    <div class="section" id="sec-nac" style="display:none;">
+      <h2>Nacionalidad</h2>
+      <table class="bd" id="tbl-nac"></table>
+    </div>
+    <div class="section" id="sec-pres" style="display:none;">
+      <h2>Presencia diaria estimada</h2>
+      <table class="bd" id="tbl-pres"></table>
+    </div>
+    <div class="section" id="sec-eco" style="display:none;">
+      <h2>Economía</h2>
+      <table class="bd" id="tbl-eco"></table>
+    </div>
+
+    <div class="footer">
+      <div style="font-weight:600; color:var(--muted); margin-bottom:3px;">Visor de impacto poblacional · v1.5 · Junio 2026</div>
+      <div>Servicio de Sostenibilidad e Innovación Urbana · p11-IDE · GUMA Sevilla</div>
+      <div style="margin-top:5px; padding-top:5px; border-top:1px solid var(--line);">Datos: Padrón INE 2025 · Anuario Estadístico Ayto. Sevilla · SEVILLA25 InAtlas · CDAU (DERA) · Catastro DGC · CDU Urbanismo Sevilla · PNOA IGN.</div>
+    </div>
+  </aside>
+</div>
+
+<!-- Modal: Dashboard -->
+<div class="modal-back" id="modal-dashboard">
+  <div class="modal" style="max-width:1100px;">
+    <div class="modal-head">
+      <h3 id="modal-dashboard-title">Dashboard · Selección actual</h3>
+      <button class="x" data-close>&times;</button>
+    </div>
+    <div class="modal-body" id="modal-dashboard-body">
+      <div class="muted" id="dashboard-empty" style="text-align:center; padding:40px;">
+        Dibuja un polígono o carga un ámbito para ver los gráficos.
+      </div>
+      <div id="dashboard-content" style="display:none;">
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px;">
+          <div class="kpi"><div class="label">Población</div><div class="value" id="db-pop">—</div></div>
+          <div class="kpi"><div class="label">Hogares ~</div><div class="value" id="db-hog">—</div></div>
+          <div class="kpi"><div class="label">Renta total</div><div class="value" id="db-renta">—</div></div>
+        </div>
+        <div class="chart-grid">
+          <div class="chart-card"><h4>Pirámide de edad</h4><canvas id="ch-piramide"></canvas></div>
+          <div class="chart-card"><h4>Hombres / Mujeres</h4><canvas id="ch-genero"></canvas></div>
+          <div class="chart-card"><h4>Nacionalidad</h4><canvas id="ch-nac"></canvas></div>
+          <div class="chart-card"><h4>Presencia diaria (residentes / trabajadores / turistas / estudiantes)</h4><canvas id="ch-presencia"></canvas></div>
+          <div class="chart-card" style="grid-column:1 / -1;"><h4>Estudios</h4><canvas id="ch-estudios"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Comparar -->
+<div class="modal-back" id="modal-compare">
+  <div class="modal" style="max-width:1200px;">
+    <div class="modal-head">
+      <h3>Comparar selecciones guardadas</h3>
+      <button class="x" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="saved-empty" class="muted" style="text-align:center; padding:30px;">
+        No hay selecciones guardadas. En el sidebar pulsa <b>+ guardar</b> tras dibujar un polígono.
+      </div>
+      <div id="saved-list" class="saved-grid"></div>
+      <div id="cmp-table-wrap" style="overflow:auto;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Ayuda -->
+<div class="modal-back" id="modal-help">
+  <div class="modal" style="max-width:880px;">
+    <div class="modal-head">
+      <h3>Ayuda · Visor de impacto poblacional · v1.5</h3>
+      <button class="x" data-close>&times;</button>
+    </div>
+    <div class="modal-body" style="line-height:1.5;">
+      <p><b>Para qué sirve.</b> Pintar o cargar un polígono (un colegio, el buffer de un carril bici, la huella de un futuro microparking, un ámbito de obra…) y obtener cuántas personas viven dentro, con desglose por edad, sexo, nacionalidad, presencia diaria, renta, estudios y ocupación.</p>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Cómo navegar y seleccionar el ámbito</h4>
+      <ul style="margin:6px 0; padding-left:22px;">
+        <li><b>🔍 Buscar dirección</b>: caja en la esquina superior derecha. Escribe calle/número/lugar y centra el mapa en el resultado (Nominatim / OpenStreetMap, restringido a Sevilla).</li>
+        <li><b>Polígono / Rectángulo / Círculo</b>: clic-clic-clic en el mapa.</li>
+        <li><b>Lazo</b>: mantén el ratón pulsado y dibuja a mano alzada.</li>
+        <li><b>Colegios oficiales</b>: activa la capa, clic en un colegio y pulsa "Calcular impacto" para usar su recinto.</li>
+        <li><b>Cargar capa</b>: arrastra un <code>.geojson</code>, <code>.zip</code> (shapefile), <code>.gpkg</code> o <code>.kml</code> al panel de carga del sidebar.</li>
+      </ul>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Área de influencia</h4>
+      <p>Dos modos para extender la selección:</p>
+      <ul style="margin:6px 0; padding-left:22px;">
+        <li><b>⊙ Circular</b> — buffer en metros. Rápido pero ignora calles, ríos o barreras urbanas.</li>
+        <li><b>🚶 Isócrona peatonal</b> — área alcanzable andando en N minutos siguiendo el callejero real (servicio Valhalla sobre OSM). Mucho más realista para microparkings, paradas y carriles bici. Si la API falla, vuelve automáticamente al buffer circular.</li>
+      </ul>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Método de cálculo</h4>
+      <p><b>Por área</b> — Para cada sección que toca el polígono se calcula la fracción de superficie cubierta y se reparte proporcionalmente la población. <i>Riesgo:</i> sobreestima si el polígono cae sobre suelo no residencial (parques, polígonos industriales, equipamientos).</p>
+      <p><b>Por viviendas residenciales</b> (recomendado) — Se cuentan las viviendas Catastro dentro del polígono respecto al total de la sección y se reparte por esa proporción. <i>Más exacto</i> porque solo cuenta donde la gente vive realmente.</p>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Fuente del recuento de población</h4>
+      <p style="margin:6px 0;"><b>Por qué hay dos.</b> Solo el <i>recuento de población</i> tiene dos posibles cifras. El resto de variables (extranjeros, gasto, presencia diaria…) son de InAtlas y no cambian nunca. Por defecto, v1.5 muestra la cifra <b>oficial</b>.</p>
+      <ul style="margin:6px 0; padding-left:22px;">
+        <li><b>Oficial · Padrón INE 2025</b> (por defecto) — Recuento calibrado por distrito (Anuario Ayto. Sevilla) y cerrado al total oficial INE 1-ene-2025 (<b>700.324 hab</b>). Es la cifra de cierre del INE, cotejada con varios registros administrativos (AEAT, Seguridad Social, extranjería…). <b>La que debe citarse en informes.</b></li>
+        <li><b>InAtlas (crudo)</b> — Avanzado, solo comparativa. Cifra cruda del proveedor SEVILLA25 (522 secciones, ~170 variables): <b>670.295 hab</b>. Subestima ≈−4,3% porque opera con padrón "efectivo" filtrado (descarta no-residentes habituales y descuenta usos no residenciales vía Catastro). No usar para informes oficiales.</li>
+      </ul>
+      <p>El KPI "Pob. total" y el badge bajo él muestran siempre la fuente activa. Cambiar de fuente solo afecta al recuento; las demás variables permanecen.</p>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Filtrado de viviendas (Catastro + CDAU)</h4>
+      <ul style="margin:6px 0; padding-left:22px;">
+        <li>Punto de partida: <b>110.946 portales CDAU</b> (Callejero Digital Andalucía Unificado).</li>
+        <li>Cruce con Catastro vía <code>refcatparc</code>: se descartan <b>museos, oficinas, comercio, industria, servicios públicos</b> (todo lo que no sea <code>currentUse = 1_residential</code>).</li>
+        <li>Se excluyen portales <code>ACCESORIO</code> (entradas secundarias / garajes).</li>
+        <li>Se excluyen edificios con <code>numberOfDwellings = 0</code> (solares o en construcción).</li>
+        <li>Resultado: <b>58.866 portales residenciales</b>, peso = nº de viviendas del edificio.</li>
+      </ul>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Herramientas</h4>
+      <ul style="margin:6px 0; padding-left:22px;">
+        <li><b>📊 Dashboard</b>: pirámide de edad, donuts (sexo, nacionalidad), barras (presencia diaria, estudios).</li>
+        <li><b>📋 Tabla por sección</b>: cada sección que toca el polígono con su aportación. Exportable a CSV.</li>
+        <li><b>🌡 Densidad</b>: coropleta de hab/ha de toda la ciudad. Se recalcula automáticamente al cambiar la fuente.</li>
+        <li><b>📍 Portales</b>: muestra los 58.866 portales residenciales. Los que entran en la selección se resaltan en rojo.</li>
+        <li><b>Capa "Zonas de control"</b> (control de capas, esquina sup. der.): pinta los 11 distritos con color según el sesgo de InAtlas respecto al Anuario 2025. Clic en un distrito → popup con tabla comparativa.</li>
+        <li><b>⚖ Comparar</b>: guarda selecciones con nombre y compáralas en tabla side-by-side.</li>
+        <li><b>📦 Export</b>: descarga la selección actual con sus atributos calculados en <b>GeoJSON</b> (siempre disponible), <b>GeoPackage (.gpkg)</b> o <b>Shapefile (.zip)</b>. GPKG y SHP requieren el servidor avanzado (<code>arrancar_servidor_avanzado.bat</code>). Pensado para reabrir en QGIS o ArcGIS Pro.</li>
+        <li><b>📄 PDF</b>: informe A4 con KPIs, gráficos y metadata (fuente, sesgo estimado, fecha).</li>
+        <li><b>🔗 Link</b>: URL compacta con polígono + modo + fuente, lista para compartir.</li>
+        <li><b>🖥 Pleno</b>: fullscreen sin sidebar para reuniones. <kbd>Ctrl+P</kbd> alterna, <kbd>Esc</kbd> sale.</li>
+      </ul>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Indicadores de calidad de la selección</h4>
+      <ul style="margin:6px 0; padding-left:22px;">
+        <li><b>Sesgo estimado</b> (texto naranja bajo "Fuente de datos"): proyección del sesgo InAtlas en la zona seleccionada, ponderado por la contribución de cada distrito. En modo Padrón 2025 indica el sesgo crudo que se ha corregido.</li>
+        <li><b>⚠ Aviso de secciones sin datos</b> (recuadro rojo bajo "Selección actual"): aparece cuando la selección toca alguna de las 9 secciones cuyos datos demográficos están <b>suprimidos por confidencialidad estadística del INE</b> (regla de supresión para secciones con menos de 50 habitantes empadronados — Censo Anual de Población 2025). Indica que el total puede estar <i>infraestimado</i> respecto al padrón municipal.</li>
+      </ul>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Limitaciones conocidas</h4>
+      <ul style="margin:6px 0; padding-left:22px;">
+        <li><b>Sesgo metodológico InAtlas −4,29 %</b> respecto al INE: la cifra cruda InAtlas subestima sistemáticamente. El sesgo no es uniforme — oscila entre −0,03 % (Norte) y −7,93 % (Casco Antiguo). Causa probable: apartamentos turísticos no empadronados, uso mixto residencial-comercial, catastro desactualizado en cascos antiguos. Más detalle en la <a href="memoria_tecnica.html" target="_blank" style="color:var(--blue);">memoria técnica §8</a>.</li>
+        <li><b>9 secciones con datos suprimidos por confidencialidad estadística del INE</b>: 5 en Sevilla Este, 2 en Bellavista-La Palmera (Palmas Altas), 1 en Nervión (La Calzada), 1 en Cerro-Amate. Son secciones con menos de 50 habitantes empadronados, que el INE oculta a nivel de detalle por aplicación del principio de confidencialidad (Censo Anual de Población 2025). InAtlas, como cualquier fuente derivada, hereda la supresión. La cifra real existe en el padrón municipal del Ayto. de Sevilla. Cuando una selección toca estas secciones, el visor avisa explícitamente.</li>
+        <li>La población InAtlas está agregada a sección censal — el reparto es un modelo dasimétrico, no un censo por edificio.</li>
+        <li>Los campos <code>presencia_*</code> (residentes/trabajadores/turistas/estudiantes) son estimaciones del proveedor, no medidas directas.</li>
+        <li>Si el polígono se pasa unos metros sobre edificios del borde, sumará algo. El modo "Por viviendas residenciales" lo minimiza pero no lo elimina.</li>
+        <li>Catastro INSPIRE se actualiza cada pocos meses. Esta versión: descarga de <span id="help-catastro-date">2026-05</span>.</li>
+      </ul>
+
+      <h4 style="color:var(--orange); margin-top:18px;">Más detalle</h4>
+      <p>📑 Lee la <a href="memoria_tecnica.html" target="_blank" style="color:var(--blue);">memoria técnica completa</a> con metodología, fuentes, validación estadística (§8) y diagnóstico del cruce de datos.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Tabla por sección -->
+<div class="modal-back" id="modal-table">
+  <div class="modal" style="max-width:1100px;">
+    <div class="modal-head">
+      <h3 id="modal-table-title">Tabla por sección censal</h3>
+      <button class="x" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex; gap:10px; margin-bottom:10px; align-items:center;">
+        <input id="tbl-search" type="text" placeholder="Buscar por código sección (CUSEC)…"
+          style="flex:1; background:var(--panel2); border:1px solid var(--line); color:var(--txt);
+          padding:7px 10px; border-radius:5px; font-size:12px;" />
+        <button class="btn" id="tbl-export-csv">Exportar CSV</button>
+      </div>
+      <div id="tbl-sec-wrap" style="overflow:auto; max-height:64vh;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Reset confirm -->
+<div class="modal-back" id="modal-reset">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-head">
+      <h3>Reiniciar visor</h3>
+      <button class="x" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <p>Se borrarán: selección actual, selecciones guardadas, capas cargadas y se restablecerá el modo de cálculo.</p>
+      <div class="btn-row">
+        <button class="btn" data-close>Cancelar</button>
+        <button class="btn active" id="reset-confirm" style="background:var(--red); border-color:var(--red);">Reiniciar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden printable PDF area -->
+<div id="pdf-area" style="position:fixed; left:-9999px; top:0; width:794px; background:#fff; color:#222; font-family:system-ui, sans-serif; padding:30px;"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script src="https://unpkg.com/esri-leaflet@3.0.12/dist/esri-leaflet.js"></script>
+<script src="https://unpkg.com/@turf/turf@7.1.0/turf.min.js"></script>
+<script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
+<script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
+<script src="https://unpkg.com/chart.js@4.4.6/dist/chart.umd.js"></script>
+<script src="https://unpkg.com/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js"></script>
+<script src="https://unpkg.com/lz-string@1.5.0/libs/lz-string.min.js"></script>
+<!-- Inline data: works from file:// without server. Falls back to fetch() if not loaded -->
+<script src="data/secciones_sevilla.js"></script>
+<script src="data/portales_por_seccion_v2.js"></script>
+<script src="data/distritos_sevilla.js"></script>
+<script>
+const fmt    = n => (n==null||isNaN(n)) ? '—' : Math.round(n).toLocaleString('es-ES');
+const fmt1   = n => (n==null||isNaN(n)) ? '—' : (Math.round(n*10)/10).toLocaleString('es-ES');
+const fmtPct = n => (n==null||isNaN(n)) ? '—' : (Math.round(n*100)/100).toLocaleString('es-ES') + ' %';
+
+function toast(msg, kind='ok', ms=4500) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(()=> el.remove(), ms);
+}
+
+// ========== MAP ==========
+const map = L.map('map').setView([37.389, -5.984], 13);
+const baseLight = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  { attribution:'© OSM, © CARTO', maxZoom:20, subdomains:'abcd' }).addTo(map);
+const baseDark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  { attribution:'© OSM, © CARTO', maxZoom:20, subdomains:'abcd' });
+const basePNOA = L.tileLayer.wms('https://www.ign.es/wms-inspire/pnoa-ma',
+  { layers:'OI.OrthoimageCoverage', format:'image/jpeg', version:'1.3.0', attribution:'PNOA © IGN' });
+const baseCallejero = L.esri.dynamicMapLayer({
+  url:'https://cdu.urbanismosevilla.org/arcgis/rest/services/MapaBase/Callejero/MapServer',
+  attribution:'Urbanismo Sevilla' });
+
+const ARCGIS = 'https://cdu.urbanismosevilla.org/arcgis/rest/services';
+const overlayCatastro = L.tileLayer.wms('https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx',
+  { layers:'Catastro', format:'image/png', transparent:true, attribution:'DGC' });
+const overlayPGOU = L.esri.dynamicMapLayer({ url:`${ARCGIS}/Info_Urban_Groups/PGOU/MapServer`, opacity:0.55 });
+const overlayModificaciones = L.esri.dynamicMapLayer({ url:`${ARCGIS}/Modificaciones_PGOU/MapServer`, opacity:0.6 });
+const overlayCarrilBici = L.esri.dynamicMapLayer({
+  url:`${ARCGIS}/MapaBase/Callejero/MapServer`, layers:[33], opacity:0.95 });
+const colegios = L.esri.featureLayer({
+  url:`${ARCGIS}/Hosted/Ayto_Educacion_Colegios_DATOS_2021/FeatureServer/0`,
+  style:{ color:'#F2A900', weight:1.5, fillColor:'#F2A900', fillOpacity:0.25 } });
+const colegiosById = {};
+colegios.on('createfeature', e => { colegiosById[e.feature.id] = e.feature; });
+colegios.bindPopup(layer => {
+  const p = layer.feature.properties;
+  const name = p.NOMBRE || p.nombre || p.DENOMINACION || p.CENTRO || `Colegio ${layer.feature.id}`;
+  return `<b>${name}</b><br><button onclick="usePolygonFromFeature(${layer.feature.id},'${(name||'').replace(/'/g,'')}')">Calcular impacto</button>`;
+});
+const overlayBarrios = L.esri.featureLayer({
+  url:`${ARCGIS}/Hosted/BarriosIDE/FeatureServer/0`, style:{ color:'#3aa6ff', weight:1, fill:false } });
+
+const layerControl = L.control.layers(
+  { "Claro (Carto Light)":baseLight, "Oscuro (Carto Dark)":baseDark,
+    "PNOA aérea (IGN)":basePNOA, "Callejero Urbanismo":baseCallejero },
+  { "Carril bici (Urbanismo)": overlayCarrilBici,
+    "Catastro (DGC)": overlayCatastro,
+    "PGOU (Plan General)": overlayPGOU,
+    "Modificaciones PGOU": overlayModificaciones,
+    "Colegios — Ayto. Sevilla (base 2021, rev. 2025-10)": colegios,
+    "Barrios IDE": overlayBarrios },
+  { collapsed:true, position:'topright' }
+).addTo(map);
+
+// ========== ZONAS DE CONTROL (sesgo InAtlas vs Anuario 2025 por distrito) ==========
+const INE_TOTAL_2025 = 700324;  // Cifra oficial INE a 1-ene-2025 (revisión definitiva)
+const FACTORES_DISTRITO = {};   // cdis -> anuario/visor × cierreINE
+const SESGOS_DISTRITO = {};     // cdis -> sesgo_pct/100 (negativo, ej. -0.0793)
+let overlayZonasControl = null;
+function colorSesgo(p) {
+  const abs = Math.abs(p);
+  if (abs < 1) return '#16c784';
+  if (abs < 3) return '#a3d977';
+  if (abs < 5) return '#ffd166';
+  if (abs < 7) return '#F2A900';
+  return '#e6492d';
+}
+function loadDistritos(gj) {
+  overlayZonasControl = L.geoJSON(gj, {
+    style: f => {
+      const c = colorSesgo(f.properties.sesgo_pct);
+      return { color:c, weight:1.5, fillColor:c, fillOpacity:0.22 };
+    },
+    onEachFeature: (f, l) => {
+      const p = f.properties;
+      const factor = (p.anuario / p.visor).toFixed(4);
+      l.bindPopup(`
+        <div style="font:600 13px system-ui; margin-bottom:6px;">${p.nombre} <span style="color:#888; font-weight:400;">(cdis ${p.cdis})</span></div>
+        <table style="font:11px system-ui; border-collapse:collapse;">
+          <tr><td style="padding:2px 10px 2px 0;">Visor (InAtlas)</td><td style="padding:2px 0; text-align:right;">${p.visor.toLocaleString('es-ES')}</td></tr>
+          <tr><td style="padding:2px 10px 2px 0;">Anuario 2025</td><td style="padding:2px 0; text-align:right;">${p.anuario.toLocaleString('es-ES')}</td></tr>
+          <tr><td style="padding:2px 10px 2px 0;">Diferencia</td><td style="padding:2px 0; text-align:right; color:#c93d2c;">${p.diff > 0 ? '+' : ''}${p.diff.toLocaleString('es-ES')}</td></tr>
+          <tr><td style="padding:2px 10px 2px 0;">Sesgo</td><td style="padding:2px 0; text-align:right; color:#d96c0c;"><b>${p.sesgo_pct.toString().replace('.',',')} %</b></td></tr>
+          <tr><td style="padding:2px 10px 2px 0;">Factor calibración</td><td style="padding:2px 0; text-align:right;">×${factor.replace('.',',')}</td></tr>
+          <tr><td style="padding:2px 10px 2px 0;">Secciones</td><td style="padding:2px 0; text-align:right;">${p.n_secciones}</td></tr>
+        </table>
+      `);
+    }
+  });
+  // Ajuste de cierre al total oficial INE (700.324). La suma del Anuario por distritos
+  // es 698.163; el residuo (2.161, 0,31 %) viene de la revisión INE posterior y no tiene
+  // asignación territorial, así que se reparte uniforme sobre todos los distritos.
+  const sumaAnuario = gj.features.reduce((s, f) => s + (f.properties.anuario || 0), 0);
+  const cierreINE = sumaAnuario > 0 ? INE_TOTAL_2025 / sumaAnuario : 1;
+  for (const f of gj.features) {
+    const pfBase = f.properties.anuario / f.properties.visor;
+    FACTORES_DISTRITO[f.properties.cdis] = pfBase * cierreINE;
+    SESGOS_DISTRITO[f.properties.cdis]   = f.properties.sesgo_pct / 100;
+  }
+  layerControl.addOverlay(overlayZonasControl, 'Zonas de control (sesgo InAtlas)');
+
+  // ===== Capa de distritos · población oficial INE 2025 (cierre a 700.324) =====
+  // Borde carmesí corporativo (#A6093D); interior transparente pero clicable
+  // (fill:true + fillOpacity:0). Popup y tooltip con la población alineada al INE.
+  const overlayDistritosPob = L.geoJSON(gj, {
+    style: { color:'#A6093D', weight:2.2, opacity:0.9, fill:true, fillColor:'#A6093D', fillOpacity:0 },
+    onEachFeature: (f, l) => {
+      const p = f.properties;
+      const popINE = Math.round((p.anuario || 0) * cierreINE);
+      l.bindTooltip(`${p.nombre}: ${popINE.toLocaleString('es-ES')} hab.`, { sticky:true });
+      l.bindPopup(`
+        <div style="font:600 14px system-ui; margin-bottom:4px;">${p.nombre}
+          <span style="color:#888; font-weight:400; font-size:11px;">distrito ${p.cdis}</span></div>
+        <div style="font:12px system-ui; color:#555;">Población · Padrón oficial INE 2025</div>
+        <div style="font:700 22px system-ui; color:#A6093D; margin:2px 0;">${popINE.toLocaleString('es-ES')} <span style="font-size:12px; color:#888; font-weight:400;">hab.</span></div>
+        <div style="font:11px system-ui; color:#888;">${p.n_secciones} secciones censales</div>
+      `);
+      l.on('mouseover', () => l.setStyle({ fillOpacity:0.10, weight:3 }));
+      l.on('mouseout',  () => l.setStyle({ fillOpacity:0,    weight:2.2 }));
+    }
+  });   // NO se añade al mapa por defecto: queda como capa elegible en el control
+  layerControl.addOverlay(overlayDistritosPob, 'Distritos · población INE 2025');
+
+  // Guardar tabla de distritos (población oficial INE) para exportar a CSV
+  window.__distritosPob = gj.features
+    .map(f => ({
+      cdis: f.properties.cdis,
+      nombre: f.properties.nombre,
+      pobINE: Math.round((f.properties.anuario || 0) * cierreINE),
+      n_secciones: f.properties.n_secciones
+    }))
+    .sort((a, b) => String(a.cdis).localeCompare(String(b.cdis)));
+}
+
+// Descarga la tabla de distritos con población oficial INE 2025 en CSV (sep. ';' para Excel ES)
+function descargarDistritosCSV() {
+  const rows = window.__distritosPob;
+  if (!rows || !rows.length) { toast('Tabla de distritos no disponible todavía.', 'err'); return; }
+  const total = rows.reduce((s, r) => s + r.pobINE, 0);
+  const lineas = ['cdis;distrito;poblacion_INE_2025;n_secciones'];
+  rows.forEach(r => lineas.push(`${r.cdis};${r.nombre};${r.pobINE};${r.n_secciones}`));
+  lineas.push(`;TOTAL;${total};${rows.reduce((s,r)=>s+(r.n_secciones||0),0)}`);
+  const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'distritos_poblacion_INE_2025.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast('CSV descargado: distritos_poblacion_INE_2025.csv', 'ok');
+}
+document.getElementById('dist-csv').onclick = descargarDistritosCSV;
+if (window.__DISTRITOS) loadDistritos(window.__DISTRITOS);
+
+// ========== DATA & STATE ==========
+let secciones=null, secLayer=null;
+let portalesPorSec=null;
+let mode='area';
+let source='padron2025';    // 'inatlas' | 'padron2025'  — v1.5: oficial INE por defecto
+let lastPoly=null;       // current poly geojson
+let lastTotals=null;
+let lastMeta=null;       // { name, secCount, polyArea }
+let savedSelections=[];  // [{ id, name, poly, totals, polyArea, secCount, mode }]
+let lastBreakdown=[];    // per-section: { cusec, ratio, contributed, pop, area_ha }
+let selectionOriginal=null;  // pre-buffer poly (so buffer is re-applicable)
+let currentBufferM=0;
+let densityOn=false;
+let plenoOn=false;
+let portalesAllOn=false;
+let portalesIsV2=false;  // true if loaded v2 (with dwellings weight)
+const drawn = new L.FeatureGroup().addTo(map);
+const portalesAllLayer = L.layerGroup();
+const portalesInsideLayer = L.layerGroup().addTo(map);
+const portalesCanvas = L.canvas({ padding:0.5 });
+
+function loadSecciones(gj) {
+  secciones = gj;
+  secLayer = L.geoJSON(gj, {
+    style:{ color:'#444a58', weight:0.5, fillOpacity:0.02 },
+    onEachFeature:(f,l)=> {
+      const pop = f.properties.total_poblacion;
+      const txt = pop == null ? 'Sin datos publicados (confidencialidad INE · sección <50 hab)' : `${fmt(pop)} hab.`;
+      l.bindTooltip(`Sección ${f.properties.cusec} · ${txt}`);
+    }
+  }).addTo(map);
+  map.fitBounds(secLayer.getBounds());
+  let totalPop=0, totalPopPadron=0, rentaSum=0, hogaresSum=0;
+  for (const f of gj.features) {
+    const p = (f.properties.total_poblacion||0);
+    totalPop += p;
+    const factor = FACTORES_DISTRITO[f.properties.cdis] || 1;
+    totalPopPadron += p * factor;
+    rentaSum += (f.properties.renta_total||0);
+    hogaresSum += (f.properties.total_hogares_tipo_entorno_fisi||0);
+  }
+  window.__totalPopInAtlas = totalPop;
+  window.__totalPopPadron  = totalPopPadron;   // = INE oficial 2025 (700.324) por construcción del factor
+  document.getElementById('kpi-secs').textContent  = gj.features.length;
+  document.getElementById('kpi-renta').textContent = hogaresSum>0 ? fmt(rentaSum/hogaresSum) + ' €' : '—';
+  applyBalanceGlobalSource();
+  applyPermalinkFromHash();
+}
+
+// Actualiza POB. TOTAL del balance global y el denominador del "% de Sevilla" segun fuente activa.
+function applyBalanceGlobalSource() {
+  const isPadron = source === 'padron2025';
+  const total = isPadron ? window.__totalPopPadron : window.__totalPopInAtlas;
+  if (total == null) return;
+  document.getElementById('kpi-totalpop').textContent = fmt(total);
+  const lab = document.getElementById('kpi-totalpop-label');
+  if (lab) lab.textContent = 'Pob. total · ' + (isPadron ? 'Padrón INE 2025' : 'InAtlas (crudo)');
+  // Badge permanente bajo el KPI: cambia color/texto según fuente activa
+  const badge = document.getElementById('src-badge');
+  const badgeTxt = document.getElementById('src-badge-txt');
+  if (badge && badgeTxt) {
+    if (isPadron) {
+      badge.style.background = 'rgba(58,166,255,0.10)';
+      badge.style.borderColor = 'rgba(58,166,255,0.35)';
+      badge.firstElementChild.style.background = '#3aa6ff';
+      badgeTxt.innerHTML = '<b>Población oficial al 01/01/2025</b> según el Instituto Nacional de Estadística, sometida a un proceso de depuración y cotejo con registros administrativos de referencia.';
+    } else {
+      badge.style.background = 'rgba(242,169,0,0.12)';
+      badge.style.borderColor = 'rgba(242,169,0,0.45)';
+      badge.firstElementChild.style.background = '#F2A900';
+      badgeTxt.innerHTML = '<b>Dato crudo InAtlas</b> · subestima ≈−4,3% vs INE. Solo para comparativa, no para informes oficiales.';
+    }
+  }
+  window.__totalPop = total;
+}
+if (window.__SECCIONES) {
+  loadSecciones(window.__SECCIONES);
+} else {
+  fetch('secciones_sevilla.geojson').then(r=>r.json()).then(loadSecciones)
+    .catch(e => toast('No se cargó secciones_sevilla. Comprueba data/.', 'err', 8000));
+}
+
+function loadPortalesV2(j) {
+  portalesPorSec = j; portalesIsV2 = true;
+  // KPI = nº de portales residenciales (direcciones/accesos), NO suma de viviendas:
+  // el numberOfDwellings de Catastro está por edificio y se duplicaría en edificios
+  // con varios portales (suma cruda ≈895k, ×2,6 sobre las viviendas reales).
+  let nPortales = 0;
+  for (const k of Object.keys(j)) nPortales += j[k].length;
+  document.getElementById('kpi-portales').textContent = fmt(nPortales);
+  document.getElementById('btn-mode-portales').disabled = false;
+}
+if (window.__PORTALES_V2) {
+  loadPortalesV2(window.__PORTALES_V2);
+} else {
+  // Fallback (only works under http://, not file://)
+  fetch('portales_por_seccion_v2.json').then(r => r.json()).then(loadPortalesV2)
+    .catch(()=> { document.getElementById('btn-mode-portales').disabled = true; });
+}
+
+// ========== MODE ==========
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-mode-area').classList.toggle('active', m==='area');
+  document.getElementById('btn-mode-portales').classList.toggle('active', m==='portales');
+  document.getElementById('mode-help').textContent = m==='area'
+    ? 'Reparto proporcional al área de cada sección censal.'
+    : (portalesIsV2
+        ? 'Reparto ponderado por viviendas residenciales (Catastro + CDAU). Excluye museos, oficinas, comercio, industria y accesorios.'
+        : 'Reparto por nº de portales CDAU dentro del polígono.');
+  if (lastPoly) compute(lastPoly, lastMeta && lastMeta.name);
+}
+document.getElementById('btn-mode-area').onclick     = ()=> setMode('area');
+document.getElementById('btn-mode-portales').onclick = ()=> setMode('portales');
+
+// ========== SOURCE (InAtlas crudo vs calibrado a padrón 2025) ==========
+function setSource(s) {
+  source = s;
+  document.getElementById('btn-src-inatlas').classList.toggle('active', s==='inatlas');
+  document.getElementById('btn-src-padron').classList.toggle('active',  s==='padron2025');
+  document.getElementById('src-help').textContent = s==='inatlas'
+    ? 'Cifras crudas del proveedor InAtlas, sin calibración (−4,3% vs INE). Solo comparativa.'
+    : 'Recuento calibrado al padrón oficial INE 2025 (700.324 hab.). Recomendado para informes.';
+  applyBalanceGlobalSource();
+  if (densityOn && secLayer) applyDensityStyle();
+  if (lastPoly) compute(lastPoly, lastMeta && lastMeta.name);
+}
+document.getElementById('btn-src-inatlas').onclick = ()=> setSource('inatlas');
+document.getElementById('btn-src-padron').onclick  = ()=> setSource('padron2025');
+
+// ========== DRAWING (built-in) ==========
+const drawer = {
+  poly:   new L.Draw.Polygon(map,   { shapeOptions:{ color:'#F2A900', weight:2 } }),
+  rect:   new L.Draw.Rectangle(map, { shapeOptions:{ color:'#F2A900', weight:2 } }),
+  circle: new L.Draw.Circle(map,    { shapeOptions:{ color:'#F2A900', weight:2 } }),
+};
+document.getElementById('btn-poly').onclick   = ()=> drawer.poly.enable();
+document.getElementById('btn-rect').onclick   = ()=> drawer.rect.enable();
+document.getElementById('btn-circle').onclick = ()=> drawer.circle.enable();
+document.getElementById('btn-clear').onclick  = ()=> { drawn.clearLayers(); portalesInsideLayer.clearLayers(); lastPoly=null; lastTotals=null; lastMeta=null; selectionOriginal=null; currentBufferM=0; document.getElementById('buf-help').textContent='Sin buffer. Dibuja o carga un ámbito y aplica un radio.'; render(null); };
+
+map.on(L.Draw.Event.CREATED, e => {
+  drawn.clearLayers();
+  drawn.addLayer(e.layer);
+  let poly;
+  if (e.layerType === 'circle') {
+    const c = e.layer.getLatLng(), r = e.layer.getRadius();
+    poly = turf.circle([c.lng,c.lat], r/1000, { steps:64, units:'kilometers' });
+  } else {
+    poly = e.layer.toGeoJSON();
+  }
+  setSelection(poly);
+});
+
+// ========== LASSO ==========
+let lassoActive=false, lassoPts=[], lassoLine=null;
+function startLasso() {
+  if (lassoActive) return;
+  lassoActive=true; map.dragging.disable(); map.boxZoom.disable();
+  map.getContainer().classList.add('lasso-active');
+  document.getElementById('btn-lasso').classList.add('active');
+  toast('Lazo activo · mantén pulsado y dibuja', 'ok', 3000);
+}
+function stopLasso() {
+  lassoActive=false; map.dragging.enable(); map.boxZoom.enable();
+  map.getContainer().classList.remove('lasso-active');
+  document.getElementById('btn-lasso').classList.remove('active');
+}
+document.getElementById('btn-lasso').onclick = () => lassoActive ? stopLasso() : startLasso();
+map.on('mousedown', e => {
+  if (!lassoActive) return;
+  lassoPts=[[e.latlng.lng, e.latlng.lat]];
+  lassoLine=L.polyline([e.latlng], { color:'#F2A900', weight:2 }).addTo(map);
+});
+map.on('mousemove', e => {
+  if (!lassoActive || lassoPts.length===0 || !lassoLine) return;
+  lassoPts.push([e.latlng.lng, e.latlng.lat]);
+  lassoLine.addLatLng(e.latlng);
+});
+map.on('mouseup', () => {
+  if (!lassoActive) return;
+  if (lassoPts.length<3) { if (lassoLine) { map.removeLayer(lassoLine); lassoLine=null; } lassoPts=[]; return; }
+  const ring=lassoPts.concat([lassoPts[0]]);
+  const poly=turf.polygon([ring]);
+  if (lassoLine) { map.removeLayer(lassoLine); lassoLine=null; }
+  lassoPts=[]; stopLasso();
+  drawn.clearLayers();
+  L.geoJSON(poly, { style:{ color:'#F2A900', weight:2 } }).addTo(drawn);
+  setSelection(poly);
+});
+
+window.usePolygonFromFeature = function(featureId, name) {
+  const f = colegiosById[featureId];
+  if (!f) { toast('Geometría no cargada aún.', 'err'); return; }
+  drawn.clearLayers();
+  const lyr = L.geoJSON(f, { style:{ color:'#F2A900', weight:2 } }).addTo(drawn);
+  map.fitBounds(lyr.getBounds().pad(0.4));
+  setSelection(f, name || 'Colegio');
+};
+
+// ========== FILE IMPORT ==========
+const fileInput = document.getElementById('file-input');
+const uploadZone = document.getElementById('upload-zone');
+['dragover','dragenter'].forEach(ev => uploadZone.addEventListener(ev, e => { e.preventDefault(); uploadZone.classList.add('dragover'); }));
+['dragleave','drop'].forEach(ev => uploadZone.addEventListener(ev, e => { e.preventDefault(); uploadZone.classList.remove('dragover'); }));
+uploadZone.addEventListener('drop', e => { if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+async function tryServerConvert(file) {
+  if (location.protocol === 'file:') return null;
+  try {
+    const resp = await fetch('/api/convert', { method:'POST',
+      body: await file.arrayBuffer(),
+      headers:{ 'Content-Type':'application/octet-stream' } });
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch (_) { return null; }
+}
+async function handleFile(file) {
+  const name = file.name.toLowerCase();
+  toast('Cargando ' + file.name + '…');
+  try {
+    let gj;
+    if (name.endsWith('.geojson') || name.endsWith('.json')) {
+      gj = JSON.parse(await file.text());
+    } else if (name.endsWith('.zip')) {
+      gj = (await tryServerConvert(file)) || await shp(await file.arrayBuffer());
+    } else if (name.endsWith('.kml')) {
+      gj = (await tryServerConvert(file)) || toGeoJSON.kml(new DOMParser().parseFromString(await file.text(), 'text/xml'));
+    } else if (name.endsWith('.gpkg')) {
+      gj = await tryServerConvert(file);
+      if (!gj) {
+        toast('GPKG requiere arrancar_servidor.bat. Como alternativa, conviértelo a GeoJSON o ZIP-shapefile en QGIS.', 'err', 10000);
+        return;
+      }
+    } else { toast('Formato no soportado: ' + name, 'err'); return; }
+    useGeoJSON(gj, file.name);
+  } catch (err) { console.error(err); toast('Error: ' + err.message, 'err', 8000); }
+}
+
+// Buffer applied to non-polygon geometries (kilometers)
+const BUFFER_LINE_KM = 0.25;   // 250 m for lines (carriles bici, líneas metro, etc.)
+const BUFFER_POINT_KM = 0.10;  // 100 m for points
+
+function useGeoJSON(gj, label) {
+  let features=[];
+  const stack = Array.isArray(gj) ? gj : [gj];
+  for (const x of stack) {
+    if (!x) continue;
+    if (x.type === 'FeatureCollection') features.push(...(x.features||[]));
+    else if (x.type === 'Feature') features.push(x);
+  }
+  if (features.length === 0) { toast('Archivo sin geometrías.', 'err'); return; }
+
+  const polys  = features.filter(f => f.geometry && /Polygon/i.test(f.geometry.type));
+  const lines  = features.filter(f => f.geometry && /LineString/i.test(f.geometry.type));
+  const points = features.filter(f => f.geometry && /^(Point|MultiPoint)$/i.test(f.geometry.type));
+
+  // Buffer lines/points -> polygons
+  const bufferedLines  = lines .map(f => { try { return turf.buffer(f, BUFFER_LINE_KM,  { units:'kilometers' }); } catch(e) { return null; }}).filter(Boolean);
+  const bufferedPoints = points.map(f => { try { return turf.buffer(f, BUFFER_POINT_KM, { units:'kilometers' }); } catch(e) { return null; }}).filter(Boolean);
+  const allPolys = polys.concat(bufferedLines, bufferedPoints);
+  if (allPolys.length === 0) { toast('Archivo sin polígonos/líneas/puntos utilizables.', 'err'); return; }
+
+  let merged;
+  if (allPolys.length === 1) merged = allPolys[0];
+  else { try { merged = turf.union(turf.featureCollection(allPolys)); } catch(_) { merged = allPolys[0]; } }
+
+  drawn.clearLayers();
+  const lyr = L.geoJSON(merged, { style:{ color:'#F2A900', weight:2 } }).addTo(drawn);
+  map.fitBounds(lyr.getBounds().pad(0.2));
+  setSelection(merged, label.replace(/\.[^.]+$/, ''));
+
+  const parts = [];
+  if (polys.length)  parts.push(`${polys.length} polígono${polys.length===1?'':'s'}`);
+  if (lines.length)  parts.push(`${lines.length} línea${lines.length===1?'':'s'} con buffer ${BUFFER_LINE_KM*1000} m`);
+  if (points.length) parts.push(`${points.length} punto${points.length===1?'':'s'} con buffer ${BUFFER_POINT_KM*1000} m`);
+  toast(`${label}: ${parts.join(' + ')}`, 'ok', 5500);
+}
+
+// ========== SELECTION + BUFFER + ISÓCRONA ==========
+let bufType = 'circ';    // 'circ' | 'iso'
+const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/isochrone';
+
+function setSelection(poly, name) {
+  selectionOriginal = poly;
+  currentBufferM = 0;
+  document.getElementById('buf-help').textContent = 'Sin buffer. Aplica un radio (circular) o un tiempo (isócrona) para extender el ámbito.';
+  compute(poly, name);
+}
+
+function setBufType(t) {
+  bufType = t;
+  document.getElementById('btn-buf-circ').classList.toggle('active', t==='circ');
+  document.getElementById('btn-buf-iso').classList.toggle('active',  t==='iso');
+  const input = document.getElementById('buf-value');
+  const unit  = document.getElementById('buf-unit');
+  if (t==='circ') {
+    unit.textContent = 'm';
+    input.min = 0; input.max = 5000; input.step = 50;
+    if (parseFloat(input.value) < 50) input.value = 300;
+  } else {
+    unit.textContent = 'min a pie';
+    input.min = 1; input.max = 30; input.step = 1;
+    if (parseFloat(input.value) > 30) input.value = 5;
+  }
+}
+
+async function fetchIsocrona(lon, lat, minutes) {
+  const body = {
+    locations: [{ lat, lon }],
+    costing: 'pedestrian',
+    contours: [{ time: minutes }],
+    polygons: true,
+    denoise: 0.5,
+    generalize: 50,
+  };
+  const r = await fetch(VALHALLA_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`Valhalla ${r.status}`);
+  const gj = await r.json();
+  if (!gj.features || !gj.features.length) throw new Error('Valhalla: respuesta vacía');
+  // El primer feature es el polígono de la isócrona
+  return gj.features[0];
+}
+
+async function applyBuffer() {
+  if (!selectionOriginal) { toast('Primero dibuja o carga un ámbito.', 'err'); return; }
+  const v = parseFloat(document.getElementById('buf-value').value);
+  if (!v || v <= 0) { toast(bufType==='circ' ? 'Indica un radio (> 0).' : 'Indica un tiempo (> 0).', 'err'); return; }
+
+  let buffered;
+  if (bufType === 'circ') {
+    try { buffered = turf.buffer(selectionOriginal, v/1000, { units:'kilometers' }); }
+    catch(e) { toast('Error al aplicar buffer: ' + e.message, 'err'); return; }
+  } else {
+    // Isócrona peatonal: tomamos el centroide del ámbito y pedimos a Valhalla
+    let centroid;
+    try { centroid = turf.centroid(selectionOriginal); }
+    catch(e) { toast('No se pudo obtener centroide: ' + e.message, 'err'); return; }
+    const [lon, lat] = centroid.geometry.coordinates;
+    toast(`Calculando isócrona ${v} min andando…`, 'ok', 2500);
+    try {
+      buffered = await fetchIsocrona(lon, lat, v);
+    } catch(e) {
+      const fallbackM = Math.round(v * 80);  // aprox 80 m/min andando
+      toast(`Isócrona falló (${e.message}). Fallback: buffer circular de ${fallbackM} m.`, 'err', 6000);
+      try { buffered = turf.buffer(selectionOriginal, fallbackM/1000, { units:'kilometers' }); }
+      catch(e2) { toast('Buffer fallback fallido: ' + e2.message, 'err'); return; }
+    }
+  }
+  if (!buffered) { toast('Resultado vacío.', 'err'); return; }
+
+  currentBufferM = bufType==='circ' ? v : Math.round(v * 80);  // equivalente aprox para etiqueta
+  drawn.clearLayers();
+  L.geoJSON(selectionOriginal, { style:{ color:'#888', weight:1, dashArray:'4 3', fillOpacity:0 } }).addTo(drawn);
+  L.geoJSON(buffered,          { style:{ color:'#F2A900', weight:2 } }).addTo(drawn);
+  const label = bufType==='circ' ? `+${v} m` : `+${v} min a pie`;
+  document.getElementById('buf-help').textContent = bufType==='circ'
+    ? `Buffer activo: ${v} m alrededor del ámbito original (línea discontinua).`
+    : `Isócrona activa: ${v} min andando desde el centroide del ámbito original.`;
+  const base = lastMeta?.name?.replace(/\s+\(\+[\d\s,a-zA-Záé]+\)$/,'') || 'Selección';
+  compute(buffered, `${base} (${label})`);
+}
+
+function clearBuffer() {
+  if (!selectionOriginal) return;
+  if (currentBufferM === 0) return;
+  currentBufferM = 0;
+  drawn.clearLayers();
+  L.geoJSON(selectionOriginal, { style:{ color:'#F2A900', weight:2 } }).addTo(drawn);
+  document.getElementById('buf-help').textContent = 'Sin buffer. Aplica un radio (circular) o un tiempo (isócrona) para extender el ámbito.';
+  const base = lastMeta?.name?.replace(/\s+\(\+[\d\s,a-zA-Záé]+\)$/,'') || 'Selección';
+  compute(selectionOriginal, base);
+}
+document.getElementById('btn-buf-circ').onclick = ()=> setBufType('circ');
+document.getElementById('btn-buf-iso').onclick  = ()=> setBufType('iso');
+document.getElementById('buf-apply').onclick = applyBuffer;
+document.getElementById('buf-clear').onclick = clearBuffer;
+document.getElementById('buf-value').addEventListener('keydown', e => { if (e.key === 'Enter') applyBuffer(); });
+
+// ========== COMPUTE ==========
+function emptyTotals() {
+  return { total_poblacion:0, mujeres:0, hombres:0,
+    menores_de_16_anos:0, f0_a_4_anos:0, f5_a_10_anos:0, f10_a_14_anos:0,
+    f15_a_24_anos:0, f25_a_34_anos:0, f35_a_44_anos:0,
+    f45_a_54_anos:0, f55_a_64_anos:0, f65_a_74_anos:0, f75_a_79_anos:0, f80_anos_y_mas:0,
+    extranjeros:0, espanoles:0,
+    sin_estudios_y_primaria:0, secundaria:0, universitaria:0,
+    renta_total:0, total_hogares_tipo_entorno_fisi:0,
+    presencia_de_residentes:0, presencia_de_trabajadores:0, presencia_de_turistas:0, presencia_de_estudiantes:0,
+  };
+}
+function bboxOverlap(a,b) { return !(a[2]<b[0]||a[0]>b[2]||a[3]<b[1]||a[1]>b[3]); }
+
+function compute(poly, name) {
+  if (!secciones) return;
+  lastPoly = poly;
+  lastMeta = { name: name || lastMeta?.name || 'Selección', polyArea: 0, secCount: 0, mode };
+  const polyArea = turf.area(poly);
+  const totals = emptyTotals();
+  const breakdown = [];
+  let secCount = 0;
+  // Sesgo ponderado de la selección: Σ(pop_crudo_sec × sesgo_distrito) / Σ(pop_crudo_sec).
+  // Independiente del modo "source" — siempre refleja el sesgo del modelo InAtlas crudo.
+  let sesgoWeightedSum = 0, popCrudoTotal = 0;
+  // Secciones que toca la selección sin datos InAtlas (gap del proveedor por seccionado desfasado)
+  const seccionesSinDatos = [];
+  if (mode==='portales' && portalesPorSec) {
+    const polyBB = turf.bbox(poly);
+    for (const f of secciones.features) {
+      if (!bboxOverlap(turf.bbox(f), polyBB)) continue;
+      const cusec = String(f.properties.cusec);
+      const portales = portalesPorSec[cusec];
+      if (!portales || portales.length===0) continue;
+      let wInside=0, wTotal=0, cntInside=0;
+      for (const p of portales) {
+        const w = portalesIsV2 ? (p[2] || 1) : 1;
+        wTotal += w;
+        if (turf.booleanPointInPolygon(turf.point([p[0], p[1]]), poly)) {
+          wInside += w; cntInside++;
+        }
+      }
+      if (wInside===0) continue;
+      const ratio = wInside/wTotal;
+      const cdis = f.properties.cdis;
+      const factor = (source==='padron2025' && FACTORES_DISTRITO[cdis]) ? FACTORES_DISTRITO[cdis] : 1;
+      const effRatio = ratio * factor;
+      const popCrudoSec = (f.properties.total_poblacion||0) * ratio;
+      sesgoWeightedSum += popCrudoSec * (SESGOS_DISTRITO[cdis] || 0);
+      popCrudoTotal += popCrudoSec;
+      if (f.properties.total_poblacion == null) seccionesSinDatos.push(cusec);
+      for (const k of Object.keys(totals)) {
+        const v=f.properties[k]; if (typeof v==='number') totals[k] += v*effRatio;
+      }
+      breakdown.push({
+        cusec, ratio,
+        pop_sec: f.properties.total_poblacion || 0,
+        contributed: (f.properties.total_poblacion||0) * effRatio,
+        area_ha: turf.area(f) / 10000,
+        portales_inside: cntInside, portales_total: portales.length,
+        viviendas_inside: wInside, viviendas_total: wTotal,
+      });
+      secCount++;
+    }
+  } else {
+    for (const f of secciones.features) {
+      let inter; try { inter=turf.intersect(turf.featureCollection([f,poly])); } catch(_) { continue; }
+      if (!inter) continue;
+      const interArea = turf.area(inter);
+      if (interArea<=0) continue;
+      const secArea = turf.area(f);
+      const ratio = interArea/secArea;
+      const cdis = f.properties.cdis;
+      const factor = (source==='padron2025' && FACTORES_DISTRITO[cdis]) ? FACTORES_DISTRITO[cdis] : 1;
+      const effRatio = ratio * factor;
+      const popCrudoSec = (f.properties.total_poblacion||0) * ratio;
+      sesgoWeightedSum += popCrudoSec * (SESGOS_DISTRITO[cdis] || 0);
+      popCrudoTotal += popCrudoSec;
+      if (f.properties.total_poblacion == null) seccionesSinDatos.push(String(f.properties.cusec));
+      for (const k of Object.keys(totals)) {
+        const v=f.properties[k]; if (typeof v==='number') totals[k] += v*effRatio;
+      }
+      breakdown.push({
+        cusec: f.properties.cusec, ratio,
+        pop_sec: f.properties.total_poblacion || 0,
+        contributed: (f.properties.total_poblacion||0) * effRatio,
+        area_ha: secArea / 10000,
+      });
+      secCount++;
+    }
+  }
+  lastMeta.sesgo_ponderado = popCrudoTotal > 0 ? sesgoWeightedSum / popCrudoTotal : null;
+  lastMeta.secciones_sin_datos = seccionesSinDatos;
+  breakdown.sort((a,b) => b.contributed - a.contributed);
+  lastBreakdown = breakdown;
+  // Reconciliar el desglose por sexo con el total de población. InAtlas redondea
+  // hombres y mujeres por separado en cada sección, y su suma queda ~+4 sobre la
+  // población. Escalamos ambos por igual (preserva el ratio H/M) para que
+  // hombres + mujeres = total_poblacion exacto en todas las vistas. Ajuste ≈0,0006%.
+  const _hm = (totals.hombres || 0) + (totals.mujeres || 0);
+  if (_hm > 0 && totals.total_poblacion > 0) {
+    const _k = totals.total_poblacion / _hm;
+    totals.hombres *= _k;
+    totals.mujeres *= _k;
+  }
+  lastTotals = totals;
+  lastMeta.polyArea = polyArea;
+  lastMeta.secCount = secCount;
+  highlightInsidePortales(poly);
+  render({ polyArea, totals, secCount });
+}
+
+function tbl(id, rows) {
+  document.getElementById(id).innerHTML = rows.map(([l,v])=>`<tr><td>${l}</td><td>${v}</td></tr>`).join('');
+}
+
+function render(r) {
+  const warnEl = document.getElementById('src-warn');
+  const ndEl = document.getElementById('nodata-warn');
+  if (!r) {
+    document.getElementById('big-pop').textContent = '—';
+    document.getElementById('big-pct').textContent = 'dibuja, lazo, clic en colegio o carga capa';
+    document.getElementById('big-hm').textContent = '—';
+    document.getElementById('sel-area').textContent = '—';
+    document.getElementById('sel-secs').textContent = '—';
+    if (warnEl) warnEl.style.display = 'none';
+    if (ndEl) ndEl.style.display = 'none';
+    for (const s of ['sec-demo','sec-nac','sec-pres','sec-eco']) document.getElementById(s).style.display='none';
+    return;
+  }
+  const t = r.totals;
+  const pct = window.__totalPop ? (t.total_poblacion/window.__totalPop)*100 : null;
+  document.getElementById('big-pop').textContent = fmt(t.total_poblacion);
+  document.getElementById('big-pct').textContent = pct!=null ? `${fmtPct(pct)} de Sevilla` : '';
+  document.getElementById('big-hm').textContent = fmt((t.hombres||0) + (t.mujeres||0));
+  document.getElementById('sel-area').textContent = fmt1(r.polyArea/10000) + ' ha';
+  document.getElementById('sel-secs').textContent = r.secCount;
+
+  // Aviso de secciones sin datos InAtlas (gap del proveedor por seccionado desfasado vs INE 2025)
+  const sinDatos = lastMeta?.secciones_sin_datos || [];
+  if (ndEl) {
+    if (sinDatos.length > 0) {
+      const plural = sinDatos.length > 1;
+      ndEl.innerHTML =
+        `<b>⚠ ${sinDatos.length} sección${plural ? 'es' : ''} con datos suprimidos por confidencialidad INE</b>` +
+        ` <span style="opacity:.85">(${sinDatos.join(', ')})</span>. ` +
+        `El total puede estar <b>infraestimado</b>. ` +
+        `<span style="opacity:.75">El INE no publica datos de secciones con &lt;50 hab empadronados (Censo Anual 2025).</span>`;
+      ndEl.style.display = 'block';
+    } else {
+      ndEl.style.display = 'none';
+    }
+  }
+
+  // Sesgo ponderado de la selección (basado en factores por distrito)
+  const sp = lastMeta?.sesgo_ponderado;
+  if (warnEl && sp != null && Math.abs(sp) > 0.0005) {
+    const pctTxt = (sp * 100).toFixed(2).replace('.', ',');
+    if (source === 'inatlas') {
+      warnEl.style.color = 'var(--orange)';
+      warnEl.textContent = `Sesgo InAtlas estimado en esta selección: ${pctTxt} % (vs Anuario 2025 por distrito).`;
+    } else {
+      warnEl.style.color = 'var(--green)';
+      warnEl.textContent = `Calibrado por distrito. Sesgo crudo InAtlas que se ha corregido: ${pctTxt} %.`;
+    }
+    warnEl.style.display = 'block';
+  } else if (warnEl) {
+    warnEl.style.display = 'none';
+  }
+
+  tbl('tbl-demo', [
+    ['Mujeres', fmt(t.mujeres)], ['Hombres', fmt(t.hombres)],
+    ['Menores de 16', fmt(t.menores_de_16_anos)],
+    ['15–24', fmt(t.f15_a_24_anos)], ['25–34', fmt(t.f25_a_34_anos)],
+    ['35–44', fmt(t.f35_a_44_anos)], ['45–54', fmt(t.f45_a_54_anos)],
+    ['55–64', fmt(t.f55_a_64_anos)], ['65–74', fmt(t.f65_a_74_anos)],
+    ['75–79', fmt(t.f75_a_79_anos)], ['80 y más', fmt(t.f80_anos_y_mas)],
+  ]);
+  tbl('tbl-nac', [['Españoles', fmt(t.espanoles)], ['Extranjeros', fmt(t.extranjeros)]]);
+  tbl('tbl-pres', [
+    ['Residentes', fmt(t.presencia_de_residentes)],
+    ['Trabajadores', fmt(t.presencia_de_trabajadores)],
+    ['Turistas', fmt(t.presencia_de_turistas)],
+    ['Estudiantes', fmt(t.presencia_de_estudiantes)],
+  ]);
+  tbl('tbl-eco', [['Renta total aprox.', fmt(t.renta_total) + ' €']]);
+  for (const s of ['sec-demo','sec-nac','sec-pres','sec-eco']) document.getElementById(s).style.display='block';
+
+  // If dashboard or table modal is open, refresh
+  if (document.getElementById('modal-dashboard').classList.contains('open')) renderDashboard();
+  if (document.getElementById('modal-table').classList.contains('open'))     renderSectionTable();
+}
+
+// ========== SAVE SELECTION ==========
+document.getElementById('save-show').onclick = () => {
+  if (!lastPoly) { toast('Primero dibuja o carga un ámbito.', 'err'); return; }
+  const bar = document.getElementById('save-bar');
+  bar.style.display = bar.style.display === 'none' ? 'flex' : 'none';
+  if (bar.style.display === 'flex') document.getElementById('save-name').focus();
+};
+document.getElementById('save-confirm').onclick = saveCurrent;
+document.getElementById('save-name').addEventListener('keydown', e => { if (e.key==='Enter') saveCurrent(); });
+
+function saveCurrent() {
+  if (!lastPoly || !lastTotals) { toast('Nada que guardar.', 'err'); return; }
+  const nameInput = document.getElementById('save-name');
+  const name = (nameInput.value || lastMeta?.name || 'Selección ' + (savedSelections.length+1)).trim();
+  savedSelections.push({
+    id: Date.now()+''+Math.random().toString(36).slice(2,6),
+    name, poly:lastPoly, totals:{...lastTotals},
+    polyArea:lastMeta.polyArea, secCount:lastMeta.secCount, mode: lastMeta.mode,
+  });
+  updateCompareCount();
+  nameInput.value=''; document.getElementById('save-bar').style.display='none';
+  toast(`Guardado: ${name}`, 'ok');
+}
+function updateCompareCount() {
+  document.getElementById('ft-compare-count').textContent = savedSelections.length ? ` (${savedSelections.length})` : '';
+}
+
+// ========== MODALS ==========
+document.querySelectorAll('[data-close]').forEach(el => el.onclick = () => {
+  el.closest('.modal-back').classList.remove('open');
+});
+document.querySelectorAll('.modal-back').forEach(el => el.addEventListener('click', e => {
+  if (e.target === el) el.classList.remove('open');
+}));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal-back.open').forEach(m => m.classList.remove('open'));
+});
+
+// ========== DASHBOARD ==========
+const ftDash = document.getElementById('ft-dashboard');
+ftDash.onclick = () => { document.getElementById('modal-dashboard').classList.add('open'); renderDashboard(); };
+
+let charts = {};
+function chartReset() {
+  for (const k of Object.keys(charts)) { try { charts[k].destroy(); } catch(_){} delete charts[k]; }
+}
+
+const CHART_COLORS = ['#F2A900','#3aa6ff','#16c784','#b48bff','#ffd166','#e6492d','#8a8f9c','#4dd0e1'];
+Chart.defaults.color = '#c0c5d0';
+Chart.defaults.borderColor = '#2f3441';
+Chart.defaults.font.family = 'system-ui, sans-serif';
+
+function renderDashboard() {
+  if (!lastTotals) {
+    document.getElementById('dashboard-empty').style.display = 'block';
+    document.getElementById('dashboard-content').style.display = 'none';
+    return;
+  }
+  document.getElementById('dashboard-empty').style.display = 'none';
+  document.getElementById('dashboard-content').style.display = 'block';
+  document.getElementById('modal-dashboard-title').textContent = `Dashboard · ${lastMeta?.name || 'Selección'}`;
+
+  const t = lastTotals;
+  document.getElementById('db-pop').textContent    = fmt(t.total_poblacion);
+  document.getElementById('db-hog').textContent    = fmt(t.total_hogares_tipo_entorno_fisi);
+  document.getElementById('db-renta').textContent  = fmt(t.renta_total) + ' €';
+
+  chartReset();
+
+  // Pirámide de edad (hombres izquierda neg, mujeres derecha pos) — proxy: como sólo tenemos totales por grupo (no por sexo)
+  // mostramos los grupos de edad horizontalmente
+  const ageLabels = ['0-4','5-10','10-14','15-24','25-34','35-44','45-54','55-64','65-74','75-79','80+'];
+  const ageValues = [
+    t.f0_a_4_anos, t.f5_a_10_anos, t.f10_a_14_anos, t.f15_a_24_anos,
+    t.f25_a_34_anos, t.f35_a_44_anos, t.f45_a_54_anos, t.f55_a_64_anos,
+    t.f65_a_74_anos, t.f75_a_79_anos, t.f80_anos_y_mas,
+  ].map(v => Math.round(v||0));
+  charts.piramide = new Chart(document.getElementById('ch-piramide'), {
+    type:'bar',
+    data:{ labels: ageLabels, datasets:[{
+      data: ageValues, backgroundColor: CHART_COLORS[0], borderRadius: 3,
+    }]},
+    options:{ indexAxis:'y', plugins:{ legend:{ display:false }, tooltip:{ callbacks:{
+      label: c => `${fmt(c.parsed.x)} hab.`
+    }}}, scales:{ x:{ ticks:{ callback: v => fmt(v) }}, y:{ grid:{ display:false }}}, maintainAspectRatio:false }
+  });
+
+  charts.genero = new Chart(document.getElementById('ch-genero'), {
+    type:'doughnut',
+    data:{ labels:['Hombres','Mujeres'], datasets:[{
+      data:[Math.round(t.hombres), Math.round(t.mujeres)],
+      backgroundColor:['#3aa6ff','#F2A900'], borderColor:'transparent', borderWidth:2,
+    }]},
+    options:{ plugins:{ legend:{ position:'bottom' }, tooltip:{ callbacks:{
+      label: c => `${c.label}: ${fmt(c.parsed)} (${fmtPct(c.parsed/(t.hombres+t.mujeres||1)*100)})`
+    }}}, maintainAspectRatio:false }
+  });
+
+  charts.nac = new Chart(document.getElementById('ch-nac'), {
+    type:'doughnut',
+    data:{ labels:['Españoles','Extranjeros'], datasets:[{
+      data:[Math.round(t.espanoles), Math.round(t.extranjeros)],
+      backgroundColor:['#16c784','#e6492d'], borderColor:'transparent', borderWidth:2,
+    }]},
+    options:{ plugins:{ legend:{ position:'bottom' }}, maintainAspectRatio:false }
+  });
+
+  charts.presencia = new Chart(document.getElementById('ch-presencia'), {
+    type:'bar',
+    data:{ labels:['Residentes','Trabajadores','Turistas','Estudiantes'], datasets:[{
+      data:[t.presencia_de_residentes, t.presencia_de_trabajadores, t.presencia_de_turistas, t.presencia_de_estudiantes].map(v=>Math.round(v)),
+      backgroundColor:['#16c784','#3aa6ff','#b48bff','#ffd166'], borderRadius:3,
+    }]},
+    options:{ plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: c => fmt(c.parsed.y) }}},
+      scales:{ y:{ ticks:{ callback: v => fmt(v) }}}, maintainAspectRatio:false }
+  });
+
+  charts.estudios = new Chart(document.getElementById('ch-estudios'), {
+    type:'bar',
+    data:{ labels:['Sin estudios / Primaria','Secundaria','Universitaria'], datasets:[{
+      data:[t.sin_estudios_y_primaria, t.secundaria, t.universitaria].map(v=>Math.round(v)),
+      backgroundColor:['#e6492d','#ffd166','#16c784'], borderRadius:3,
+    }]},
+    options:{ indexAxis:'y', plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: c => fmt(c.parsed.x) }}},
+      scales:{ x:{ ticks:{ callback: v => fmt(v) }}}, maintainAspectRatio:false }
+  });
+}
+
+// ========== COMPARE ==========
+document.getElementById('ft-compare').onclick = () => { renderCompare(); document.getElementById('modal-compare').classList.add('open'); };
+
+function renderCompare() {
+  const listEl = document.getElementById('saved-list');
+  const emptyEl = document.getElementById('saved-empty');
+  const tableWrap = document.getElementById('cmp-table-wrap');
+  if (savedSelections.length === 0) {
+    emptyEl.style.display = 'block'; listEl.innerHTML=''; tableWrap.innerHTML=''; return;
+  }
+  emptyEl.style.display = 'none';
+  listEl.innerHTML = savedSelections.map(s => `
+    <div class="saved-item">
+      <div class="info">
+        <b>${s.name}</b> · ${fmt(s.totals.total_poblacion)} hab · ${fmt1(s.polyArea/10000)} ha · ${s.secCount} secciones
+        <span class="muted" style="margin-left:6px;">[${s.mode}]</span>
+      </div>
+      <div class="actions">
+        <button data-zoom="${s.id}">Zoom</button>
+        <button class="del" data-del="${s.id}">Eliminar</button>
+      </div>
+    </div>`).join('');
+  listEl.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => {
+    const s = savedSelections.find(x => x.id === b.dataset.zoom);
+    if (s) {
+      drawn.clearLayers();
+      const lyr = L.geoJSON(s.poly, { style:{ color:'#F2A900', weight:2 } }).addTo(drawn);
+      map.fitBounds(lyr.getBounds().pad(0.3));
+      lastPoly = s.poly; lastTotals = s.totals; lastMeta = { name:s.name, polyArea:s.polyArea, secCount:s.secCount, mode:s.mode };
+      render({ polyArea:s.polyArea, totals:s.totals, secCount:s.secCount });
+      document.getElementById('modal-compare').classList.remove('open');
+    }
+  });
+  listEl.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    savedSelections = savedSelections.filter(x => x.id !== b.dataset.del);
+    updateCompareCount();
+    renderCompare();
+  });
+
+  // Comparison table
+  const rows = [
+    ['__GROUP__','Identidad'],
+    ['Nombre', s => s.name],
+    ['Área (ha)', s => fmt1(s.polyArea/10000)],
+    ['Secciones', s => s.secCount],
+    ['Método', s => s.mode],
+    ['__GROUP__','Población'],
+    ['Total', s => fmt(s.totals.total_poblacion)],
+    ['Hombres', s => fmt(s.totals.hombres)],
+    ['Mujeres', s => fmt(s.totals.mujeres)],
+    ['Menores 16', s => fmt(s.totals.menores_de_16_anos)],
+    ['65+', s => fmt(s.totals.f65_a_74_anos + s.totals.f75_a_79_anos + s.totals.f80_anos_y_mas)],
+    ['__GROUP__','Nacionalidad'],
+    ['Españoles', s => fmt(s.totals.espanoles)],
+    ['Extranjeros', s => fmt(s.totals.extranjeros)],
+    ['__GROUP__','Estudios'],
+    ['Sin / Primaria', s => fmt(s.totals.sin_estudios_y_primaria)],
+    ['Secundaria', s => fmt(s.totals.secundaria)],
+    ['Universitaria', s => fmt(s.totals.universitaria)],
+    ['__GROUP__','Presencia diaria'],
+    ['Residentes', s => fmt(s.totals.presencia_de_residentes)],
+    ['Trabajadores', s => fmt(s.totals.presencia_de_trabajadores)],
+    ['Turistas', s => fmt(s.totals.presencia_de_turistas)],
+    ['Estudiantes', s => fmt(s.totals.presencia_de_estudiantes)],
+    ['__GROUP__','Economía'],
+    ['Renta total €', s => fmt(s.totals.renta_total)],
+    ['Renta media €/hogar', s => s.totals.total_hogares_tipo_entorno_fisi>0 ? fmt(s.totals.renta_total/s.totals.total_hogares_tipo_entorno_fisi) : '—'],
+  ];
+  let html = `<table class="cmp"><thead><tr><th></th>${savedSelections.map(s=>`<th>${s.name}</th>`).join('')}</tr></thead><tbody>`;
+  for (const r of rows) {
+    if (r[0] === '__GROUP__') {
+      html += `<tr class="group"><td colspan="${savedSelections.length+1}">${r[1]}</td></tr>`;
+    } else {
+      html += `<tr><td>${r[0]}</td>${savedSelections.map(s => `<td class="num">${r[1](s)}</td>`).join('')}</tr>`;
+    }
+  }
+  html += '</tbody></table>';
+  tableWrap.innerHTML = html;
+}
+
+// ========== PDF EXPORT ==========
+document.getElementById('ft-pdf').onclick = exportPDF;
+
+function chartsToImages() {
+  const out = {};
+  for (const [k,c] of Object.entries(charts)) {
+    try { out[k] = c.toBase64Image(); } catch(_) {}
+  }
+  return out;
+}
+
+async function exportPDF() {
+  if (!lastTotals) { toast('Primero genera una selección.', 'err'); return; }
+  toast('Generando PDF…', 'ok', 2000);
+
+  if (!document.getElementById('modal-dashboard').classList.contains('open')) {
+    document.getElementById('modal-dashboard').classList.add('open');
+    renderDashboard();
+    await new Promise(r => setTimeout(r, 600));
+  }
+  const imgs = chartsToImages();
+  const t = lastTotals;
+  const m = lastMeta;
+  const totalSvq = window.__totalPop || 0;
+  const pdfArea = document.getElementById('pdf-area');
+  // Metadata para cabecera
+  const fuenteTxt = source === 'padron2025' ? 'Padrón 2025 (calibrado, INE 700.324)' : 'InAtlas SEVILLA25';
+  const metodoTxt = m.mode === 'portales' ? 'Por viviendas residenciales' : 'Por área';
+  const sp = m.sesgo_ponderado;
+  const sesgoTxt = (sp != null && Math.abs(sp) > 0.0005)
+    ? `${(sp*100).toFixed(2).replace('.',',')} %`
+    : '—';
+  const sinDatosCnt = (m.secciones_sin_datos || []).length;
+  const sinDatosTxt = sinDatosCnt > 0
+    ? `<div style="margin-top:8px; padding:8px 10px; background:#fff0ee; border-left:3px solid #c93d2c; font-size:11px; color:#7a1a10;"><b>⚠ ${sinDatosCnt} sección${sinDatosCnt>1?'es':''} con datos suprimidos por confidencialidad INE</b> (${(m.secciones_sin_datos||[]).join(', ')}). El INE no publica datos detallados de secciones con &lt;50 hab empadronados (Censo Anual de Población 2025). El total puede estar infraestimado.</div>`
+    : '';
+
+  pdfArea.innerHTML = `
+    <div style="border-bottom:3px solid #F2A900; padding-bottom:10px; margin-bottom:14px;">
+      <h1 style="margin:0; color:#15171c; font-size:22px;">Informe de impacto poblacional</h1>
+      <div style="color:#666; font-size:13px;">${m?.name || 'Selección'} · Sevilla · ${new Date().toLocaleString('es-ES')}</div>
+      <div style="color:#888; font-size:11px; margin-top:4px;">Visor v1.5 · Fuente: <b>${fuenteTxt}</b> · Método: <b>${metodoTxt}</b> · Sesgo estimado: <b>${sesgoTxt}</b></div>
+    </div>
+    ${sinDatosTxt}
+    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:14px 0 20px;">
+      <div style="background:#fff5e6; border:1px solid #F2A900; padding:10px; border-radius:6px;">
+        <div style="font-size:10px; color:#666; text-transform:uppercase;">Personas</div>
+        <div style="font-size:22px; font-weight:800; color:#F2A900;">${fmt(t.total_poblacion)}</div>
+        <div style="font-size:10px; color:#666;">${fmtPct(t.total_poblacion/totalSvq*100)} de Sevilla</div>
+      </div>
+      <div style="background:#fff; border:1px solid #ccc; padding:10px; border-radius:6px;">
+        <div style="font-size:10px; color:#666; text-transform:uppercase;">Área</div>
+        <div style="font-size:22px; font-weight:800;">${fmt1(m.polyArea/10000)} ha</div>
+      </div>
+      <div style="background:#fff; border:1px solid #ccc; padding:10px; border-radius:6px;">
+        <div style="font-size:10px; color:#666; text-transform:uppercase;">Secciones</div>
+        <div style="font-size:22px; font-weight:800;">${m.secCount}</div>
+      </div>
+      <div style="background:#fff; border:1px solid #ccc; padding:10px; border-radius:6px;">
+        <div style="font-size:10px; color:#666; text-transform:uppercase;">H + M</div>
+        <div style="font-size:22px; font-weight:800;">${fmt((t.hombres||0)+(t.mujeres||0))}</div>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div style="border:1px solid #ddd; border-radius:6px; padding:10px;"><h3 style="margin:0 0 6px; font-size:12px; color:#666; text-transform:uppercase;">Pirámide de edad</h3>${imgs.piramide?`<img src="${imgs.piramide}" style="width:100%;"/>`:''}</div>
+      <div style="border:1px solid #ddd; border-radius:6px; padding:10px;"><h3 style="margin:0 0 6px; font-size:12px; color:#666; text-transform:uppercase;">Hombres / Mujeres</h3>${imgs.genero?`<img src="${imgs.genero}" style="width:100%;"/>`:''}</div>
+      <div style="border:1px solid #ddd; border-radius:6px; padding:10px;"><h3 style="margin:0 0 6px; font-size:12px; color:#666; text-transform:uppercase;">Nacionalidad</h3>${imgs.nac?`<img src="${imgs.nac}" style="width:100%;"/>`:''}</div>
+      <div style="border:1px solid #ddd; border-radius:6px; padding:10px;"><h3 style="margin:0 0 6px; font-size:12px; color:#666; text-transform:uppercase;">Presencia diaria</h3>${imgs.presencia?`<img src="${imgs.presencia}" style="width:100%;"/>`:''}</div>
+      <div style="border:1px solid #ddd; border-radius:6px; padding:10px; grid-column:1 / -1;"><h3 style="margin:0 0 6px; font-size:12px; color:#666; text-transform:uppercase;">Estudios</h3>${imgs.estudios?`<img src="${imgs.estudios}" style="width:100%;"/>`:''}</div>
+    </div>
+    <p style="margin-top:20px; font-size:10px; color:#999;">Fuentes: SEVILLA25 InAtlas · CDAU (DERA Andalucía) · CDU Urbanismo Sevilla · Catastro DGC · PNOA IGN · Padrón INE 2025. Cálculo: ${m.mode==='portales'?'dasimétrico por nº de portales (peso = viviendas)':'dasimétrico por área'} sobre secciones censales INE 2025 (522 secc.). Fuente activa al generar: <b>${fuenteTxt}</b>. Para metodología completa consultar la memoria técnica §8 (validación estadística).</p>
+    <p style="margin-top:6px; font-size:10px; color:#666; text-align:right; font-weight:600;">p11-IDE</p>
+  `;
+  const fname = `impacto_${(m?.name || 'seleccion').replace(/[^a-zA-Z0-9_-]+/g,'_')}.pdf`;
+  await html2pdf().set({ margin:8, filename:fname, html2canvas:{ scale:2 }, jsPDF:{ unit:'mm', format:'a4' } }).from(pdfArea).save();
+  toast('PDF descargado: ' + fname, 'ok');
+}
+
+// ========== PERMALINK ==========
+document.getElementById('ft-link').onclick = () => {
+  if (!lastPoly) { toast('Dibuja algo primero.', 'err'); return; }
+  const payload = { p: lastPoly, m: mode, s: source, n: lastMeta?.name || '' };
+  const compact = LZString.compressToEncodedURIComponent(JSON.stringify(payload));
+  const url = `${location.origin}${location.pathname}#s=${compact}`;
+  history.replaceState(null, '', `#s=${compact}`);
+  navigator.clipboard.writeText(url).then(
+    ()=> toast('URL copiada al portapapeles', 'ok', 4000),
+    ()=> toast('No se pudo copiar; URL en la barra del navegador', 'err', 5000)
+  );
+};
+
+function applyPermalinkFromHash() {
+  if (!location.hash.startsWith('#s=')) return;
+  try {
+    const json = LZString.decompressFromEncodedURIComponent(location.hash.slice(3));
+    if (!json) return;
+    const payload = JSON.parse(json);
+    if (payload.m) setMode(payload.m);
+    if (payload.s) setSource(payload.s);
+    if (payload.p) {
+      drawn.clearLayers();
+      L.geoJSON(payload.p, { style:{ color:'#F2A900', weight:2 } }).addTo(drawn);
+      setSelection(payload.p, payload.n || 'Selección compartida');
+      const b = L.geoJSON(payload.p).getBounds();
+      map.fitBounds(b.pad(0.2));
+      toast('Selección cargada desde URL', 'ok');
+    }
+  } catch (e) {
+    console.error(e);
+    toast('URL no válida', 'err');
+  }
+}
+
+// ========== SECTION TABLE ==========
+document.getElementById('ft-table').onclick = () => {
+  document.getElementById('modal-table').classList.add('open');
+  renderSectionTable();
+};
+let tblSortBy = 'contributed', tblSortDir = -1;
+
+function renderSectionTable() {
+  const wrap = document.getElementById('tbl-sec-wrap');
+  const search = (document.getElementById('tbl-search').value||'').trim();
+  document.getElementById('modal-table-title').textContent =
+    `Tabla por sección · ${lastMeta?.name || 'Selección'} · ${lastBreakdown.length} secciones (${lastMeta?.mode === 'portales' ? 'modo portales' : 'modo área'})`;
+  if (lastBreakdown.length === 0) {
+    wrap.innerHTML = '<div class="muted" style="text-align:center; padding:30px;">Sin selección. Dibuja un polígono primero.</div>';
+    return;
+  }
+  let rows = lastBreakdown.slice();
+  if (search) rows = rows.filter(r => String(r.cusec).includes(search));
+  rows.sort((a,b) => (a[tblSortBy] > b[tblSortBy] ? 1 : -1) * tblSortDir);
+  const isPortales = lastMeta?.mode === 'portales';
+  const totContrib = lastBreakdown.reduce((s,r) => s + r.contributed, 0);
+  const cols = isPortales ? [
+    ['cusec','Sección (CUSEC)','txt'],
+    ['pop_sec','Pob. sección','num'],
+    ['portales_total','Portales sec.','num'],
+    ['portales_inside','Portales dentro','num'],
+    ['ratio','% portales','pct'],
+    ['contributed','Pob. aportada','num'],
+    ['_pct','% del total','pctTot'],
+  ] : [
+    ['cusec','Sección (CUSEC)','txt'],
+    ['pop_sec','Pob. sección','num'],
+    ['area_ha','Área sec. (ha)','num1'],
+    ['ratio','% área cubierta','pct'],
+    ['contributed','Pob. aportada','num'],
+    ['_pct','% del total','pctTot'],
+  ];
+  const fmtCell = (r,key,type) => {
+    if (key === '_pct') return fmtPct(r.contributed/totContrib*100);
+    const v = r[key];
+    if (type==='num') return fmt(v);
+    if (type==='num1') return fmt1(v);
+    if (type==='pct') return fmtPct(v*100);
+    return v;
+  };
+  let html = `<table class="cmp" id="tbl-sec"><thead><tr>` +
+    cols.map(c => `<th data-sort="${c[0]}" style="cursor:pointer; user-select:none;">${c[1]}${tblSortBy===c[0]?(tblSortDir===-1?' ↓':' ↑'):''}</th>`).join('') +
+    `</tr></thead><tbody>` +
+    rows.map(r => `<tr>${cols.map(c => `<td class="${c[2]==='txt'?'':'num'}">${fmtCell(r,c[0],c[2])}</td>`).join('')}</tr>`).join('') +
+    `</tbody></table>`;
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('th[data-sort]').forEach(th => th.onclick = () => {
+    const k = th.dataset.sort;
+    if (tblSortBy === k) tblSortDir *= -1; else { tblSortBy = k; tblSortDir = -1; }
+    renderSectionTable();
+  });
+}
+document.getElementById('tbl-search').addEventListener('input', () => renderSectionTable());
+
+document.getElementById('tbl-export-csv').onclick = () => {
+  if (!lastBreakdown.length) { toast('Nada que exportar.', 'err'); return; }
+  const isPortales = lastMeta?.mode === 'portales';
+  const header = isPortales
+    ? ['cusec','pop_sec','portales_total','portales_inside','ratio_portales','pob_aportada']
+    : ['cusec','pop_sec','area_ha','ratio_area','pob_aportada'];
+  const lines = [header.join(';')];
+  for (const r of lastBreakdown) {
+    lines.push(isPortales
+      ? [r.cusec, r.pop_sec, r.portales_total, r.portales_inside, r.ratio.toFixed(6), r.contributed.toFixed(2)].join(';')
+      : [r.cusec, r.pop_sec, r.area_ha.toFixed(4), r.ratio.toFixed(6), r.contributed.toFixed(2)].join(';'));
+  }
+  const blob = new Blob(['﻿' + lines.join('\n')], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `impacto_${(lastMeta?.name||'seleccion').replace(/[^a-zA-Z0-9_-]+/g,'_')}_secciones.csv`;
+  a.click();
+};
+
+// ========== DENSITY CHOROPLETH ==========
+const densityScale = [
+  { max: 50,    color:'#0d3b66', label:'< 50' },
+  { max: 100,   color:'#16538f', label:'50 – 100' },
+  { max: 200,   color:'#e7b03f', label:'100 – 200' },
+  { max: 400,   color:'#e67217', label:'200 – 400' },
+  { max: 800,   color:'#c93d2c', label:'400 – 800' },
+  { max: Infinity, color:'#7d1010', label:'≥ 800' },
+];
+function densityFor(feature) {
+  let pop = feature.properties.total_poblacion || 0;
+  if (source === 'padron2025') {
+    const factor = FACTORES_DISTRITO[feature.properties.cdis] || 1;
+    pop *= factor;
+  }
+  const a_ha = turf.area(feature) / 10000;
+  return a_ha > 0 ? pop / a_ha : 0;
+}
+function colorForDensity(d) {
+  for (const b of densityScale) if (d < b.max) return b.color;
+  return densityScale[densityScale.length-1].color;
+}
+function renderDensityLegend() {
+  const sc = document.getElementById('density-scale');
+  sc.innerHTML = densityScale.map(b => `
+    <div style="display:flex; align-items:center; gap:6px; margin:2px 0;">
+      <span style="display:inline-block; width:14px; height:10px; background:${b.color}; border-radius:2px;"></span>
+      <span>${b.label}</span>
+    </div>`).join('');
+}
+function applyDensityStyle() {
+  secLayer.eachLayer(lyr => {
+    const d = densityFor(lyr.feature);
+    lyr.setStyle({ color:'#222', weight:0.4, fillColor: colorForDensity(d), fillOpacity:0.65 });
+  });
+}
+function resetSectionStyle() {
+  secLayer.eachLayer(lyr => lyr.setStyle({ color:'#444a58', weight:0.5, fillOpacity:0.02, fillColor:'#444a58' }));
+}
+document.getElementById('ft-density').onclick = () => {
+  densityOn = !densityOn;
+  document.getElementById('ft-density').classList.toggle('active', densityOn);
+  document.getElementById('density-legend').style.display = densityOn ? 'block' : 'none';
+  if (!secLayer) return;
+  if (densityOn) { applyDensityStyle(); renderDensityLegend(); }
+  else { resetSectionStyle(); }
+};
+
+// ========== PLENO / PRESENTATION ==========
+document.getElementById('ft-pleno').onclick = () => setPleno(true);
+document.getElementById('exit-pleno').onclick = () => setPleno(false);
+function setPleno(on) {
+  plenoOn = on;
+  document.getElementById('sidebar').style.display = on ? 'none' : '';
+  document.querySelector('.floating-tools').style.display = on ? 'none' : '';
+  document.getElementById('exit-pleno').style.display = on ? 'block' : 'none';
+  document.getElementById('app').style.gridTemplateColumns = on ? '1fr' : '1fr 340px';
+  setTimeout(() => map.invalidateSize(), 200);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'F11' || (e.key === 'p' && (e.ctrlKey||e.metaKey))) { e.preventDefault(); setPleno(!plenoOn); }
+  if (e.key === 'Escape' && plenoOn) setPleno(false);
+});
+
+// ========== PORTALES DOTS ==========
+function buildPortalesAllLayer() {
+  if (portalesAllLayer.getLayers().length > 0 || !portalesPorSec) return;
+  let n=0;
+  for (const list of Object.values(portalesPorSec)) {
+    for (const p of list) {
+      const r = portalesIsV2 ? Math.max(1.0, Math.min(2.8, 0.9 + Math.sqrt(p[2]||1)*0.45)) : 1.2;
+      L.circleMarker([p[1], p[0]], {
+        radius: r, color:'#7aa4d6', fillColor:'#7aa4d6', fillOpacity:0.55, weight:0,
+        renderer: portalesCanvas,
+      }).addTo(portalesAllLayer);
+      n++;
+    }
+  }
+  console.log('portales rendered:', n);
+}
+function highlightInsidePortales(poly) {
+  portalesInsideLayer.clearLayers();
+  if (!poly || !portalesPorSec) return;
+  const bb = turf.bbox(poly);
+  let inside=0;
+  for (const [cusec, list] of Object.entries(portalesPorSec)) {
+    for (const p of list) {
+      const x=p[0], y=p[1], dw=portalesIsV2 ? (p[2]||1) : null;
+      if (x < bb[0] || x > bb[2] || y < bb[1] || y > bb[3]) continue;
+      if (turf.booleanPointInPolygon(turf.point([x,y]), poly)) {
+        const r = portalesIsV2 ? Math.max(2.5, Math.min(6, 2 + Math.sqrt(dw)*0.6)) : 3;
+        L.circleMarker([y, x], {
+          radius: r, color:'#fff', fillColor:'#e6492d', fillOpacity:1, weight:0.6,
+          renderer: portalesCanvas,
+        }).bindTooltip(portalesIsV2
+          ? `Sección ${cusec} · ${dw} vivienda${dw===1?'':'s'}`
+          : `Portal · sección ${cusec}`, { sticky:true }).addTo(portalesInsideLayer);
+        inside++;
+      }
+    }
+  }
+}
+document.getElementById('ft-portales').onclick = () => {
+  portalesAllOn = !portalesAllOn;
+  document.getElementById('ft-portales').classList.toggle('active', portalesAllOn);
+  if (portalesAllOn) {
+    if (!portalesPorSec) { toast('Aún cargando portales…', 'err'); portalesAllOn=false; document.getElementById('ft-portales').classList.remove('active'); return; }
+    buildPortalesAllLayer();
+    portalesAllLayer.addTo(map);
+    let n=0; for (const list of Object.values(portalesPorSec)) n += list.length;
+    toast(portalesIsV2
+      ? `${n.toLocaleString('es-ES')} portales residenciales (Catastro+CDAU)`
+      : `${n.toLocaleString('es-ES')} portales CDAU`, 'ok', 3500);
+  } else {
+    portalesAllLayer.remove();
+  }
+};
+
+// ========== RESET ==========
+document.getElementById('ft-reset').onclick = () => document.getElementById('modal-reset').classList.add('open');
+document.getElementById('ft-help').onclick = () => document.getElementById('modal-help').classList.add('open');
+document.getElementById('reset-confirm').onclick = () => {
+  drawn.clearLayers();
+  portalesInsideLayer.clearLayers();
+  if (portalesAllOn) { portalesAllLayer.remove(); portalesAllOn=false; document.getElementById('ft-portales').classList.remove('active'); }
+  savedSelections = [];
+  lastPoly=null; lastTotals=null; lastMeta=null; lastBreakdown=[];
+  history.replaceState(null, '', location.pathname);
+  setMode('area');
+  setSource('padron2025');
+  if (densityOn) document.getElementById('ft-density').click();
+  if (plenoOn) setPleno(false);
+  render(null);
+  updateCompareCount();
+  document.getElementById('modal-reset').classList.remove('open');
+  toast('Visor reiniciado', 'ok');
+};
+
+// ========== EXPORT (GeoJSON / GPKG / SHP) ==========
+const exportPopover = document.getElementById('export-popover');
+const exportBtn = document.getElementById('ft-export');
+exportBtn.onclick = e => {
+  e.stopPropagation();
+  if (!lastPoly) { toast('Dibuja, lazo o carga primero un ámbito.', 'err'); return; }
+  const rect = exportBtn.getBoundingClientRect();
+  exportPopover.style.left = rect.left + 'px';
+  exportPopover.style.top = (rect.bottom + 6) + 'px';
+  exportPopover.style.display = exportPopover.style.display === 'block' ? 'none' : 'block';
+};
+document.addEventListener('click', e => {
+  if (e.target !== exportBtn && !exportPopover.contains(e.target)) {
+    exportPopover.style.display = 'none';
+  }
+});
+exportPopover.querySelectorAll('button[data-fmt]').forEach(btn => {
+  btn.onclick = async () => {
+    exportPopover.style.display = 'none';
+    await doExport(btn.dataset.fmt);
+  };
+});
+
+function fileNameSafe(s) {
+  return (s || 'seleccion').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60);
+}
+function downloadBlob(blob, fname) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function doExport(fmt) {
+  if (!lastPoly) return;
+  const t = lastTotals || {};
+  const m = lastMeta || {};
+  const props = {
+    name: m.name || 'Seleccion',
+    fuente: source === 'padron2025' ? 'Padron 2025 (calibrado INE 700.324)' : 'InAtlas SEVILLA25',
+    metodo: m.mode === 'portales' ? 'Por viviendas residenciales' : 'Por area',
+    fecha_generacion: new Date().toISOString(),
+    sesgo_estimado_pct: m.sesgo_ponderado != null ? Math.round(m.sesgo_ponderado * 10000) / 100 : null,
+    personas_afectadas: Math.round(t.total_poblacion || 0),
+    hombres: Math.round(t.hombres || 0),
+    mujeres: Math.round(t.mujeres || 0),
+    espanoles: Math.round(t.espanoles || 0),
+    extranjeros: Math.round(t.extranjeros || 0),
+    area_ha: m.polyArea ? Math.round(m.polyArea / 100) / 100 : null,
+    n_secciones: m.secCount || 0,
+    secciones_sin_datos: (m.secciones_sin_datos || []).join(','),
+    renta_total: Math.round(t.renta_total || 0),
+    presencia_residentes: Math.round(t.presencia_de_residentes || 0),
+    presencia_trabajadores: Math.round(t.presencia_de_trabajadores || 0),
+    presencia_turistas: Math.round(t.presencia_de_turistas || 0),
+    presencia_estudiantes: Math.round(t.presencia_de_estudiantes || 0),
+    visor_version: 'v1.5',
+  };
+  const geom = lastPoly.geometry || lastPoly;
+  const fc = {
+    type: 'FeatureCollection',
+    crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:OGC:1.3:CRS84' } },
+    features: [{ type: 'Feature', geometry: geom, properties: props }],
+  };
+  const geojsonStr = JSON.stringify(fc, null, 2);
+  const baseName = fileNameSafe(props.name);
+
+  if (fmt === 'geojson') {
+    downloadBlob(new Blob([geojsonStr], { type: 'application/geo+json' }),
+                 baseName + '.geojson');
+    toast('GeoJSON descargado', 'ok');
+    return;
+  }
+
+  // GPKG / SHP -> servidor
+  try {
+    const r = await fetch('/api/export?format=' + fmt, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/geo+json' },
+      body: geojsonStr,
+    });
+    if (!r.ok) {
+      const errTxt = await r.text();
+      toast('Export falló (' + r.status + '): ' + errTxt.slice(0, 100), 'err', 7000);
+      return;
+    }
+    const blob = await r.blob();
+    const cd = r.headers.get('Content-Disposition') || '';
+    const mm = cd.match(/filename="([^"]+)"/);
+    const fname = mm ? mm[1] : (baseName + (fmt === 'gpkg' ? '.gpkg' : '.zip'));
+    downloadBlob(blob, fname);
+    toast(`${fmt.toUpperCase()} descargado: ${fname}`, 'ok');
+  } catch (e) {
+    toast('GPKG/SHP requieren el servidor avanzado (arrancar_servidor_avanzado.bat). Mientras tanto, usa GeoJSON.', 'err', 9000);
+  }
+}
+
+// ========== BUSCADOR DE DIRECCIONES (Nominatim) ==========
+const searchInput = document.getElementById('search-input');
+const searchResults = document.getElementById('search-results');
+let searchTimer = null;
+let searchMarker = null;
+// Bbox de Sevilla aproximado para sesgar resultados (lng_w, lat_n, lng_e, lat_s)
+const SEVILLA_VIEWBOX = '-6.05,37.45,-5.90,37.30';
+
+searchInput.addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  const q = e.target.value.trim();
+  if (q.length < 3) { searchResults.style.display = 'none'; return; }
+  searchTimer = setTimeout(() => doAddressSearch(q), 350);
+});
+searchInput.addEventListener('focus', () => {
+  if (searchInput.value.trim().length >= 3 && searchResults.children.length) {
+    searchResults.style.display = 'block';
+  }
+});
+document.addEventListener('click', e => {
+  if (!document.getElementById('search-box').contains(e.target)) {
+    searchResults.style.display = 'none';
+  }
+});
+
+async function doAddressSearch(q) {
+  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q + ' Sevilla')}&format=json&countrycodes=es&viewbox=${SEVILLA_VIEWBOX}&bounded=1&limit=8&addressdetails=1`;
+  try {
+    const r = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+    const data = await r.json();
+    if (!data || data.length === 0) {
+      searchResults.innerHTML = '<div class="result-item" style="color:var(--muted); cursor:default;">Sin resultados</div>';
+      searchResults.style.display = 'block';
+      return;
+    }
+    searchResults.innerHTML = data.map(it => {
+      const main = (it.address && (it.address.road || it.address.pedestrian || it.address.cycleway || it.address.amenity || it.address.shop || it.address.tourism || it.address.building)) || it.display_name.split(',')[0];
+      const house = it.address && it.address.house_number ? ' · ' + it.address.house_number : '';
+      const sub = it.address && (it.address.suburb || it.address.neighbourhood || it.address.city_district || it.address.city || 'Sevilla');
+      return `<div class="result-item" data-lat="${it.lat}" data-lon="${it.lon}" data-name="${(main+house).replace(/"/g,'&quot;')}">
+        <div>${main}${house}</div>
+        <div class="sub">${sub}</div>
+      </div>`;
+    }).join('');
+    searchResults.style.display = 'block';
+    searchResults.querySelectorAll('.result-item[data-lat]').forEach(el => {
+      el.addEventListener('click', () => {
+        const lat = parseFloat(el.dataset.lat);
+        const lon = parseFloat(el.dataset.lon);
+        map.setView([lat, lon], 17);
+        searchInput.value = el.dataset.name;
+        searchResults.style.display = 'none';
+        if (searchMarker) map.removeLayer(searchMarker);
+        searchMarker = L.circleMarker([lat, lon], {
+          radius: 9, color: '#F2A900', weight: 3, fillColor: '#F2A900', fillOpacity: 0.35
+        }).addTo(map);
+        // Quitar el marcador a los 6 segundos
+        setTimeout(() => { if (searchMarker) { map.removeLayer(searchMarker); searchMarker = null; } }, 6000);
+      });
+    });
+  } catch (e) {
+    toast('Búsqueda fallida: ' + e.message, 'err');
+  }
+}
+</script>
+</body>
+</html>

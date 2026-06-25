@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Memoria técnica · Visor de impacto poblacional · Sevilla</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  :root {
+    --ink:#1a1d22; --soft:#5a6371; --line:#dde2eb; --panel:#f5f7fa;
+    --orange:#d96c0c; --red:#c93d2c; --green:#15825a; --blue:#225fbf;
+  }
+  html,body { margin:0; padding:0; background:#fff; color:var(--ink);
+    font-family: "Helvetica Neue", Arial, sans-serif; font-size:14px; line-height:1.55; }
+  .doc { max-width:880px; margin:0 auto; padding:42px 48px; }
+  header { border-bottom:4px solid var(--orange); padding-bottom:14px; margin-bottom:28px; }
+  header .meta { color:var(--soft); font-size:12px; text-transform:uppercase; letter-spacing:.8px; }
+  h1 { margin:6px 0 0; font-size:24px; }
+  h2 { color:var(--orange); margin:30px 0 10px; font-size:16px;
+    border-bottom:1px solid var(--line); padding-bottom:4px; letter-spacing:.3px; }
+  h3 { margin:18px 0 6px; font-size:14px; color:var(--ink); }
+  p { margin:8px 0; }
+  code { background:var(--panel); padding:1px 5px; border-radius:3px; font-size:12px; color:var(--red); }
+  table { width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  th { background:var(--panel); font-weight:600; color:var(--soft); font-size:11px;
+    text-transform:uppercase; letter-spacing:.5px; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  .box { background:var(--panel); border-left:4px solid var(--orange);
+    padding:10px 14px; margin:14px 0; border-radius:0 4px 4px 0; }
+  .box.warn { border-left-color:var(--red); }
+  .box.info { border-left-color:var(--blue); }
+  .kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:14px 0; }
+  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; }
+  .kpi .l { font-size:10px; color:var(--soft); text-transform:uppercase; letter-spacing:.4px; }
+  .kpi .v { font-size:22px; font-weight:800; font-variant-numeric: tabular-nums; }
+  .kpi .v.orange { color:var(--orange); }
+  .kpi .v.green  { color:var(--green); }
+  .kpi .v.red    { color:var(--red); }
+  ul.compact { margin:6px 0; padding-left:22px; }
+  ul.compact li { margin:2px 0; }
+  .footnote { color:var(--soft); font-size:11px; margin-top:30px; padding-top:14px; border-top:1px solid var(--line); }
+  .formula { background:#f9fafc; border:1px solid var(--line); border-radius:4px;
+    padding:10px 14px; font-family: "Consolas", monospace; font-size:12.5px; margin:10px 0; }
+
+  @media print {
+    .doc { padding:14px 24px; max-width:none; }
+    h2 { page-break-after:avoid; }
+    table { page-break-inside:avoid; }
+    a { color:var(--ink); text-decoration:none; }
+  }
+</style>
+</head>
+<body>
+<div class="doc">
+
+<header>
+  <div class="meta">Memoria técnica · v1.5 · Junio 2026</div>
+  <h1>Visor de impacto poblacional · Sevilla</h1>
+  <p style="color:var(--soft); margin-top:8px;">
+    Modelo de estimación de población afectada por polígonos definidos, cargados o dibujados sobre el término municipal de Sevilla,
+    apoyado en sección censal, portales CDAU y edificios Catastro INSPIRE.
+  </p>
+</header>
+
+<h2>1. Objeto</h2>
+<p>
+  Disponer de una herramienta SIG que, dado un polígono dibujado o cargado
+  por el usuario (recinto de un colegio, traza de un carril bici con su buffer, huella de una
+  futura plaza de microparking, ámbito de obra, etc.), devuelva una estimación de
+  <b>cuántas personas se ven afectadas</b> y permita su desglose por edad, sexo, nacionalidad,
+  nivel de estudios, presencia diaria, renta y ocupación.
+</p>
+
+<h2>2. Fuentes de datos</h2>
+<table>
+  <thead><tr><th>Fuente</th><th>Versión</th><th>Uso</th></tr></thead>
+  <tbody>
+    <tr><td><b>SEVILLA25 InAtlas</b></td>
+        <td>522 secciones censales con ~170 variables sociodemográficas</td>
+        <td>Capa base de población y atributos a repartir</td></tr>
+    <tr><td><b>CDAU portales</b></td>
+        <td>Callejero Digital Andalucía Unificado · Sevilla 41091 · 110.946 portales</td>
+        <td>Puntos de dirección oficial con referencia catastral</td></tr>
+    <tr><td><b>Catastro INSPIRE Buildings</b></td>
+        <td>ATOM <code>A.ES.SDGC.BU.41900.zip</code> · 277 MB GML</td>
+        <td>Atributos <code>currentUse</code> y <code>numberOfDwellings</code> por edificio</td></tr>
+    <tr><td><b>CDU Urbanismo Sevilla</b></td>
+        <td>ArcGIS Server público (cdu.urbanismosevilla.org)</td>
+        <td>PGOU, Carril bici, Colegios, Barrios IDE, Callejero base</td></tr>
+    <tr><td><b>PNOA IGN</b></td>
+        <td>WMS-INSPIRE máxima actualidad</td>
+        <td>Ortofoto aérea de referencia</td></tr>
+    <tr><td><b>Catastro DGC</b></td>
+        <td>WMS público</td>
+        <td>Parcelación catastral visual</td></tr>
+  </tbody>
+</table>
+
+<h2>3. Metodología</h2>
+
+<h3>3.1 Modo «por área» (dasimétrico simple)</h3>
+<p>
+  Para cada sección censal <i>S</i> que intersecta el polígono de entrada <i>P</i> se calcula
+  el ratio de superficie cubierta:
+</p>
+<div class="formula">
+  ratio<sub>S</sub> = área( S ∩ P ) / área( S )
+</div>
+<p>
+  Cada variable <i>v</i> (población, hombres, mujeres, renta, etc.) de la sección se reparte
+  proporcionalmente:
+</p>
+<div class="formula">
+  v<sub>aportada</sub> = ratio<sub>S</sub> · v<sub>S</sub>
+</div>
+<p>
+  El total se obtiene sumando la aportación de todas las secciones tocadas. Cálculo
+  realizado en cliente con <code>turf.intersect</code>.
+</p>
+<div class="box warn">
+  <b>Sesgo conocido:</b> asume distribución uniforme de la población dentro de la sección.
+  Sobreestima sistemáticamente cuando el polígono cae sobre suelo no residencial dentro de
+  una sección que sí contiene viviendas (parques urbanos, polígonos industriales,
+  equipamientos, suelos vacantes).
+</div>
+
+<h3>3.2 Modo «por viviendas residenciales» (dasimétrico ponderado)</h3>
+<p>
+  Para cada portal residencial <i>p</i> previamente filtrado (ver <b>§4</b>) se almacena su
+  coordenada y un peso <i>w<sub>p</sub></i> igual al número de viviendas del edificio al que
+  pertenece (campo <code>numberOfDwellings</code> de Catastro INSPIRE Buildings).
+</p>
+<div class="formula">
+  ratio<sub>S</sub> = Σ w<sub>p∈(S∩P)</sub> / Σ w<sub>p∈S</sub>
+</div>
+<p>
+  El reparto de variables sigue la misma fórmula que en §3.1, pero el ratio refleja
+  <b>dónde están las viviendas reales</b>, no la geometría administrativa.
+</p>
+<div class="box info">
+  <b>Por qué es más exacto:</b> un polígono que cae íntegramente sobre suelo no residencial
+  da <code>Σ w = 0</code> y por tanto cero personas afectadas, aunque la sección censal sí
+  tenga viviendas en otras partes.
+</div>
+
+<h2>4. Proceso de filtrado de portales</h2>
+<p>
+  El CDAU es un directorio de <b>direcciones</b>, no de viviendas: incluye museos, oficinas,
+  comercio, industria y servicios públicos. Para que el reparto refleje únicamente
+  población residente, se cruza con Catastro y se aplican tres filtros sucesivos.
+</p>
+
+<div class="kpi-row">
+  <div class="kpi"><div class="l">Portales CDAU origen</div><div class="v">110.946</div></div>
+  <div class="kpi"><div class="l">Sin <code>refcatparc</code></div><div class="v red">28</div></div>
+  <div class="kpi"><div class="l">Sin match Catastro</div><div class="v red">1.500</div></div>
+  <div class="kpi"><div class="l">Uso no residencial</div><div class="v red">13.473</div></div>
+</div>
+<div class="kpi-row">
+  <div class="kpi"><div class="l"><code>tipo = ACCESORIO</code></div><div class="v red">36.089</div></div>
+  <div class="kpi"><div class="l">Sin viviendas (<code>dw = 0</code>)</div><div class="v red">990</div></div>
+  <div class="kpi"><div class="l">Portales finales</div><div class="v green">58.866</div></div>
+  <div class="kpi"><div class="l">Reducción</div><div class="v orange">−47 %</div></div>
+</div>
+
+<h3>4.1 Distribución de usos descartados</h3>
+<table>
+  <thead><tr><th>Código <code>currentUse</code></th><th>Significado</th><th class="num">Portales</th></tr></thead>
+  <tbody>
+    <tr><td><code>1_residential</code></td><td>Residencial (conservado)</td><td class="num">95.945</td></tr>
+    <tr><td><code>3_industrial</code></td><td>Industrial</td><td class="num">4.462</td></tr>
+    <tr><td><code>4_2_retail</code></td><td>Comercio</td><td class="num">4.447</td></tr>
+    <tr><td><code>4_3_publicServices</code></td><td>Servicios públicos (museos, admón., centros)</td><td class="num">2.185</td></tr>
+    <tr><td><code>4_1_office</code></td><td>Oficinas</td><td class="num">2.037</td></tr>
+    <tr><td><code>2_agriculture</code></td><td>Agropecuario</td><td class="num">197</td></tr>
+    <tr><td><i>(vacío)</i></td><td>Sin clasificar</td><td class="num">145</td></tr>
+  </tbody>
+</table>
+
+<h3>4.2 Caso de validación: Plaza de América</h3>
+<p>
+  Polígono manual sobre Plaza de América (parque urbano con tres museos):
+</p>
+<table>
+  <thead><tr><th>Modo</th><th class="num">Población estimada</th><th>Diagnóstico</th></tr></thead>
+  <tbody>
+    <tr><td>Por área (sin filtro)</td><td class="num">≈ 25</td><td>Reparto proporcional aunque sea parque</td></tr>
+    <tr><td>Por portales CDAU (sin filtro)</td><td class="num">≈ 30–48</td><td>Cuenta museos (Arqueológico, Artes y Costumbres, Pabellón Real) como residencias</td></tr>
+    <tr><td><b>Por viviendas residenciales (con filtro)</b></td><td class="num"><b>≈ 0</b></td><td>Resultado correcto: nadie vive ahí</td></tr>
+  </tbody>
+</table>
+
+<h2>5. Implementación</h2>
+<h3>5.1 Arquitectura</h3>
+<ul class="compact">
+  <li><b>Frontend</b>: HTML/JS estático, sin framework. Mapa con Leaflet 1.9. Cálculo geométrico con Turf.js 7. Gráficos con Chart.js 4. Lectura de SHP en cliente con shpjs. KML con togeojson. Permalink comprimido con LZ-String.</li>
+  <li><b>Backend</b>: micro-servidor Python (60 líneas, <code>server.py</code>) que sirve estáticos y expone <code>POST /api/convert</code> para convertir GPKG a GeoJSON usando <code>ogr2ogr</code> de GDAL/QGIS.</li>
+  <li><b>Pre-cómputo</b>: scripts Python independientes que parsean el GML de Catastro Buildings (stream con <code>xml.etree.iterparse</code>, ~12 s para 277 MB) y construyen <code>portales_por_seccion_v2.json</code> (1.36 MB) con asignación punto-en-polígono via QGIS <code>QgsSpatialIndex</code>.</li>
+</ul>
+
+<h3>5.2 Estructura de <code>portales_por_seccion_v2.json</code></h3>
+<div class="formula">
+{<br>
+&nbsp;&nbsp;"4109105001": [ [-5.985, 37.378, 12], [-5.984, 37.379, 1], ... ],<br>
+&nbsp;&nbsp;"4109105002": [ ... ],<br>
+&nbsp;&nbsp;...<br>
+}<br>
+<span style="color:var(--soft);">// clave: código de sección censal (CUSEC)<br>
+// valor: lista de [lng, lat, nº_viviendas]</span>
+</div>
+
+<h2>6. Variables disponibles para el reparto</h2>
+<p>De las ~170 variables de SEVILLA25 InAtlas el visor expone las siguientes en KPIs y dashboard:</p>
+<ul class="compact">
+  <li><b>Demografía</b>: total, hombres/mujeres, 11 franjas de edad (0-4 a 80+).</li>
+  <li><b>Nacionalidad</b>: españoles / extranjeros, desglose por país (no mostrado en UI pero presente en datos).</li>
+  <li><b>Estudios</b>: sin estudios o primaria / secundaria / universitaria.</li>
+  <li><b>Presencia diaria</b>: residentes, trabajadores, turistas, estudiantes. Estimaciones InAtlas.</li>
+  <li><b>Economía</b>: renta total agregada, renta media por hogar.</li>
+</ul>
+
+<h2>7. Funcionalidades del visor</h2>
+<table>
+  <thead><tr><th>Herramienta</th><th>Descripción</th></tr></thead>
+  <tbody>
+    <tr><td>Polígono / Rectángulo / Círculo / Lazo</td><td>Cuatro modos de dibujo de ámbito</td></tr>
+    <tr><td>Carga de capa</td><td>GeoJSON, JSON, Shapefile ZIP, GPKG, KML — todos a EPSG:4326 automáticamente</td></tr>
+    <tr><td>Colegios oficiales</td><td>FeatureLayer del Ayto. de Sevilla (base 2021, revisión 2025-10). Clic → impacto directo</td></tr>
+    <tr><td>Dashboard</td><td>Pirámide de edad, donut sexo, donut nacionalidad, barras presencia, barras estudios</td></tr>
+    <tr><td>Tabla por sección</td><td>Cada sección que toca el polígono con cusec, área, ratio, aportación; exporta CSV</td></tr>
+    <tr><td>Densidad</td><td>Coropleta de hab/ha de toda la ciudad en seis tramos cromáticos</td></tr>
+    <tr><td>Portales</td><td>Visualización de las 58.866 viviendas filtradas; tamaño ∝ √nº viviendas. Las que entran en la selección se resaltan en rojo</td></tr>
+    <tr><td>Comparar</td><td>Guardar selecciones con nombre y compararlas en tabla side-by-side</td></tr>
+    <tr><td>PDF</td><td>Informe A4 con KPIs y los cinco gráficos</td></tr>
+    <tr><td>Permalink</td><td>URL con la selección comprimida (LZ-String) en el hash</td></tr>
+    <tr><td>Pleno</td><td>Fullscreen sin sidebar, para sala de reuniones (Ctrl+P)</td></tr>
+  </tbody>
+</table>
+
+<h2>8. Validación estadística</h2>
+
+<p>
+  El visor depende íntegramente de los datos sociodemográficos publicados por
+  InAtlas para la edición <i>SEVILLA25</i> (522 secciones censales, ~170 variables).
+  Antes de utilizar sus estimaciones para decisiones operativas conviene cuantificar
+  el desfase respecto a las cifras oficiales del padrón. Esta sección documenta
+  el contraste realizado en mayo de 2026 y los sesgos detectados.
+</p>
+
+<h3>8.1 Diseño del contraste</h3>
+<p>Se aplican tres comprobaciones en orden creciente de granularidad:</p>
+<ul class="compact">
+  <li><b>Total municipal</b> — suma de la población de las 522 secciones del visor frente al padrón oficial INE.</li>
+  <li><b>Seccionado</b> — número y códigos <code>CUSEC</code> del visor frente al seccionado vigente del INE a 1‑ene‑2025.</li>
+  <li><b>Agregado por distrito</b> — suma del visor por código <code>cdis</code> frente a la población oficial por distrito del Anuario Estadístico de Sevilla 2025, tabla 2.2.1.</li>
+</ul>
+
+<h3>8.2 Total municipal frente al padrón</h3>
+<div class="kpi-row">
+  <div class="kpi"><div class="l">Visor (suma 522 secc.)</div><div class="v">670.295</div></div>
+  <div class="kpi"><div class="l">Padrón INE 1-ene-2025</div><div class="v">700.324</div></div>
+  <div class="kpi"><div class="l">Diferencia</div><div class="v red">−30.029</div></div>
+  <div class="kpi"><div class="l">Sesgo relativo</div><div class="v orange">−4,29 %</div></div>
+</div>
+<p>
+  El visor subestima la población municipal en aproximadamente 30.000 personas (4,3 %).
+  Coherencia interna del fichero verificada: <i>hombres + mujeres = total</i>
+  (diferencia de 4 personas atribuible a redondeos InAtlas) y <i>españoles + extranjeros = total</i> exacto.
+</p>
+
+<h3>8.3 Seccionado</h3>
+<p>
+  Se obtuvieron los códigos <code>CUSEC</code> del seccionado del Padrón Municipal 2025
+  publicado por el INE vía OGC API Features
+  (<code>Secciones_2025, filter CUMUN='41091' AND TIPO='SECCIONADO'</code>)
+  y se compararon con los <code>cusec</code> del fichero del visor.
+</p>
+<div class="kpi-row">
+  <div class="kpi"><div class="l">INE 2025 (Sevilla)</div><div class="v">522</div></div>
+  <div class="kpi"><div class="l">Visor</div><div class="v">522</div></div>
+  <div class="kpi"><div class="l">CUSEC coincidentes</div><div class="v green">522 / 522</div></div>
+  <div class="kpi"><div class="l">CUSEC discrepantes</div><div class="v green">0</div></div>
+</div>
+<div class="box info">
+  La estructura espacial del visor está alineada al 100 % con el seccionado oficial
+  del INE. El sesgo del −4,3 % <b>no se debe a secciones perdidas</b> ni a un
+  reseccionado pendiente: es atribuible íntegramente a la metodología propia de InAtlas.
+</div>
+
+<h3>8.4 Agregado por distrito</h3>
+<p>
+  Se han sumado las 522 secciones del visor por su código <code>cdis</code> y
+  contrastado con la tabla 2.2.1 (<i>Población según edad y sexo por distritos</i>)
+  del Anuario Estadístico 2025 publicado por el Servicio de Estadística del
+  Ayuntamiento. El total del Anuario por distritos (698.163) difiere en
+  2.161 personas (0,3 %) respecto a la cifra oficial INE (700.324). Esta
+  pequeña discrepancia entre ambas fuentes oficiales se debe al proceso
+  habitual de revisión: el Ayuntamiento publica su Anuario con los datos del
+  padrón municipal a 1-ene-2025 antes de la revisión definitiva del INE
+  (que cruza con otros registros administrativos y publica meses después).
+  No afecta materialmente al análisis del sesgo del visor.
+</p>
+<table>
+  <thead>
+    <tr>
+      <th>cdis</th><th>Distrito</th>
+      <th class="num">Visor</th><th class="num">Anuario</th>
+      <th class="num">Dif.</th><th class="num">Sesgo</th><th class="num">Secc.</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>01</td><td>Casco Antiguo</td><td class="num">52.050</td><td class="num">56.535</td><td class="num">−4.485</td><td class="num">−7,93 %</td><td class="num">47</td></tr>
+    <tr><td>02</td><td>Macarena</td><td class="num">71.620</td><td class="num">76.683</td><td class="num">−5.063</td><td class="num">−6,60 %</td><td class="num">59</td></tr>
+    <tr><td>03</td><td>Nervión</td><td class="num">50.552</td><td class="num">51.259</td><td class="num">−707</td><td class="num">−1,38 %</td><td class="num">41</td></tr>
+    <tr><td>04</td><td>Cerro-Amate</td><td class="num">87.178</td><td class="num">91.830</td><td class="num">−4.652</td><td class="num">−5,07 %</td><td class="num">66</td></tr>
+    <tr><td>05</td><td>Sur</td><td class="num">64.442</td><td class="num">69.108</td><td class="num">−4.666</td><td class="num">−6,75 %</td><td class="num">51</td></tr>
+    <tr><td>06</td><td>Triana</td><td class="num">44.457</td><td class="num">46.955</td><td class="num">−2.498</td><td class="num">−5,32 %</td><td class="num">41</td></tr>
+    <tr><td>07</td><td>Norte</td><td class="num">70.487</td><td class="num">70.507</td><td class="num">−20</td><td class="num">−0,03 %</td><td class="num">51</td></tr>
+    <tr><td>08</td><td>San Pablo-Santa Justa</td><td class="num">57.204</td><td class="num">58.914</td><td class="num">−1.710</td><td class="num">−2,90 %</td><td class="num">48</td></tr>
+    <tr><td>09</td><td>Este</td><td class="num">105.302</td><td class="num">107.566</td><td class="num">−2.264</td><td class="num">−2,10 %</td><td class="num">71</td></tr>
+    <tr><td>10</td><td>Bellavista-La Palmera</td><td class="num">41.568</td><td class="num">43.020</td><td class="num">−1.452</td><td class="num">−3,38 %</td><td class="num">28</td></tr>
+    <tr><td>11</td><td>Los Remedios</td><td class="num">25.435</td><td class="num">25.786</td><td class="num">−351</td><td class="num">−1,36 %</td><td class="num">19</td></tr>
+    <tr><td></td><td><b>TOTAL</b></td><td class="num"><b>670.295</b></td><td class="num"><b>698.163</b></td><td class="num"><b>−27.868</b></td><td class="num"><b>−3,99 %</b></td><td class="num"><b>522</b></td></tr>
+  </tbody>
+</table>
+<div class="box warn">
+  <b>El sesgo no es uniforme.</b> Oscila entre −0,03 % en Norte (prácticamente exacto)
+  y −7,93 % en Casco Antiguo (peor caso). El visor estima mejor en distritos
+  residenciales modernos y peor en centro histórico y zonas de uso mixto.
+</div>
+
+<h3>8.5 Análisis del sesgo y motivo</h3>
+<p>El patrón centro–periferia es coherente con tres factores propios del modelo InAtlas:</p>
+<ul class="compact">
+  <li>
+    <b>Apartamentos turísticos no empadronados</b>. Concentrados en Casco Antiguo,
+    Triana, Sur y Macarena. InAtlas opera con padrón "efectivo" filtrado y descarta
+    a quienes no figuran como residentes habituales, mientras el padrón oficial
+    sí los incluye.
+  </li>
+  <li>
+    <b>Uso mixto y comercial en planta baja</b>. En zonas con muchos bajos
+    comerciales y oficinas (Casco, Macarena, Sur), InAtlas atribuye menos
+    residentes porque al cruzar con Catastro descuenta usos no residenciales —
+    mismo principio que aplica el filtro de portales del propio visor (§4).
+  </li>
+  <li>
+    <b>Catastro desactualizado en edificios antiguos</b>. El campo
+    <code>numberOfDwellings</code> de Catastro INSPIRE puede no reflejar
+    rehabilitaciones recientes de plantas como vivienda en cascos históricos,
+    lo que reduce el número de unidades residenciales asignadas a la zona.
+  </li>
+</ul>
+<p>
+  En contraste, los distritos donde la estructura residencial es homogénea y
+  reciente (Norte, Los Remedios, Nervión, Este) presentan sesgos entre
+  −0,03 % y −2,10 %, en línea con el ruido estadístico habitual de
+  explotaciones comerciales del padrón.
+</p>
+
+<h3>8.6 Implicaciones para el uso del visor</h3>
+<ul class="compact">
+  <li>
+    Las cifras del visor son <b>estimaciones indicativas, no oficiales</b>.
+    Para informes con valor administrativo debe citarse el padrón municipal.
+  </li>
+  <li>
+    El sesgo global puede compensarse con un factor corrector uniforme de
+    <b>×1,0448</b> respecto al padrón INE o <b>×1,0416</b> respecto al Anuario.
+    El factor uniforme acerca el total pero <i>distorsiona</i> los distritos
+    que ya estaban casi exactos (Norte, Los Remedios).
+  </li>
+  <li>
+    El visor implementa el modo <b>Padrón 2025</b> con calibración por distrito:
+    cada sección se multiplica por <code>anuario_distrito / visor_distrito</code>.
+    Sobre ese factor distrital se aplica además un <b>ajuste de cierre al total
+    INE oficial</b> (<code>×1,00310</code> = 700.324 / 698.163) para que la suma
+    municipal cuadre con la cifra oficial del padrón INE 1-ene-2025.
+    El residuo de 2.161 personas entre Anuario y INE proviene de la revisión
+    cruzada con otros registros administrativos que realiza el INE; al no
+    estar territorializado, se reparte uniformemente sobre todos los distritos.
+  </li>
+  <li>
+    Para análisis localizados en el <b>centro histórico</b> (Casco, Triana, Macarena, Sur)
+    debe asumirse una subestimación del 5–8 %.
+  </li>
+  <li>
+    El modo "por viviendas" (§3.2) sigue siendo más fiable que el "por área"
+    para polígonos con mucho suelo no residencial; ambos heredan el sesgo
+    descrito en esta sección.
+  </li>
+</ul>
+
+<h3>8.7 Secciones con datos suprimidos por confidencialidad estadística del INE</h3>
+<p>
+  Durante la verificación se han identificado <b>9 secciones censales</b> para las
+  que el fichero SEVILLA25 de InAtlas no aporta ningún valor demográfico. Estas
+  secciones son:
+</p>
+<table>
+  <thead><tr><th>Distrito</th><th>Sección</th><th>Zona</th></tr></thead>
+  <tbody>
+    <tr><td>03 Nervión</td><td>4109103042</td><td>La Calzada</td></tr>
+    <tr><td>04 Cerro-Amate</td><td>4109104070</td><td>—</td></tr>
+    <tr><td>09 Este</td><td>4109109068 – 4109109072 (5 secciones contiguas)</td><td>Sevilla Este (zonas en desarrollo)</td></tr>
+    <tr><td>10 Bellavista-La Palmera</td><td>4109110028 – 4109110029</td><td>Palmas Altas</td></tr>
+  </tbody>
+</table>
+<p>
+  La causa de la ausencia de datos <b>no es un defecto del proveedor</b>, sino la
+  aplicación del <b>principio de confidencialidad estadística</b> que rige la
+  publicación oficial de información del Instituto Nacional de Estadística. La
+  nota metodológica del Censo Anual de Población 2025 del INE establece
+  expresamente que se <b>suprimen los datos detallados de las secciones censales
+  con menos de 50 habitantes empadronados</b>, para evitar la identificación
+  indirecta de personas. Cualquier fuente derivada (incluida InAtlas SEVILLA25)
+  hereda dicha supresión.
+</p>
+<div class="box info">
+  Las 9 secciones identificadas corresponden, en todos los casos, a <b>actuaciones
+  urbanísticas de transformación reciente</b> (planes de desarrollo ejecutados o
+  en ejecución) donde el empadronamiento todavía no ha alcanzado el umbral de
+  50 habitantes que el INE requiere para publicar el detalle. Los habitantes
+  reales <b>sí están contabilizados en el agregado municipal</b> (700.324 hab.
+  según el padrón INE a 1 de enero de 2025) y en el agregado del distrito
+  correspondiente, pero no en el desglose a sección. La cifra concreta puede
+  obtenerse a través del padrón municipal gestionado por el Servicio de
+  Estadística del Ayuntamiento, no sometido al umbral de 50 habitantes para
+  uso interno.
+</div>
+<p>
+  El visor detecta automáticamente cuándo una selección dibujada por el usuario
+  toca una de estas 9 secciones y muestra un aviso explícito en el panel de
+  selección actual. Esto permite que la persona usuaria sea consciente de que
+  el resultado puede estar infraestimado en zonas concretas, y pueda solicitar
+  el dato real al Servicio de Estadística si lo necesita para un análisis
+  oficial.
+</p>
+
+<div class="box info">
+  <b>Reproducibilidad.</b> El cálculo completo está implementado en
+  <code>_step2_validacion_estadistica.py</code>, que repite los tres niveles del
+  contraste contra las fuentes oficiales del año en curso. Se puede ejecutar
+  cada enero con la nueva edición de InAtlas y la nueva publicación del
+  Anuario para mantener actualizada la cuantificación del sesgo.
+</div>
+
+<h3>8.8 Las tres cifras de población: cuál es cada una y cuál usar</h3>
+<p>
+  El visor maneja <b>tres cifras de población municipal distintas</b>. No se
+  contradicen: miden cosas diferentes y proceden de procesos distintos. La
+  confusión del usuario nace de verlas sin jerarquía; por eso la v1.5 fija una
+  sola por defecto (la oficial del INE) y degrada las demás a uso comparativo.
+</p>
+<table>
+  <thead>
+    <tr><th>Cifra</th><th class="num">Total municipal</th><th>Qué es y de dónde sale</th><th>Uso</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>InAtlas SEVILLA25</b></td>
+      <td class="num">670.295</td>
+      <td>Dato crudo del proveedor comercial. Opera con un padrón <i>«efectivo»</i> filtrado: descarta a quienes no figuran como residentes habituales y descuenta usos no residenciales cruzando con Catastro. <b>Subestima −4,3 %</b> respecto al INE; el sesgo no es uniforme (de −0,03 % en Norte a −7,93 % en Casco Antiguo).</td>
+      <td>Solo comparativa / análisis interno. <b>No oficial.</b></td>
+    </tr>
+    <tr>
+      <td><b>Anuario Estadístico<br>Ayto. Sevilla 2025</b></td>
+      <td class="num">698.163</td>
+      <td>Padrón municipal por distritos publicado por el Servicio de Estadística del Ayuntamiento (tabla 2.2.1). Es el dato «de casa», pero es una <b>foto fija anterior</b> a la revisión definitiva del INE. Se usa como base de calibración por distrito del visor.</td>
+      <td>Base de calibración. Referencia municipal.</td>
+    </tr>
+    <tr>
+      <td><b>Padrón INE<br>1-ene-2025</b></td>
+      <td class="num"><b>700.324</b></td>
+      <td>Cifra <b>oficial de cierre</b>. El INE cruza el padrón municipal con varios registros administrativos (AEAT, Seguridad Social, extranjería, registro civil…) y publica la revisión definitiva meses después. Por eso, aunque el Ayuntamiento <i>genera</i> el padrón, la cifra del INE está <b>más depurada y «más viva»</b> que el propio Anuario municipal.</td>
+      <td><b>La que debe citarse en informes con valor administrativo.</b></td>
+    </tr>
+  </tbody>
+</table>
+<div class="box info">
+  <b>Por qué el Anuario (698.163) y el INE (700.324) difieren en 2.161 personas (0,3 %).</b>
+  El Ayuntamiento publica su Anuario con el padrón municipal a 1-ene-2025 <i>antes</i>
+  de la revisión cruzada del INE. Ese residuo de 2.161 personas proviene de dicha
+  revisión y no tiene asignación territorial conocida, por lo que en el modo
+  «Padrón INE» del visor se reparte de forma uniforme entre los 11 distritos
+  (factor de cierre ×1,00310 = 700.324 / 698.163).
+</div>
+<div class="box warn">
+  <b>Importante:</b> la elección de fuente <b>solo afecta al recuento de población</b>.
+  El resto de variables del visor (estructura de edad, sexo, nacionalidad y
+  <b>extranjeros</b>, nivel de estudios, presencia diaria, renta y gasto) se toman
+  <b>del fichero InAtlas SEVILLA25</b> y permanecen invariables al cambiar de fuente.
+  Algunas (renta, gasto, presencia diaria, ocupación) son <b>exclusivas de InAtlas</b>;
+  otras (edad, sexo, nacionalidad) también las publica el INE por sección, pero el
+  visor usa los valores de InAtlas para mantener la coherencia del reparto dasimétrico.</div>
+
+
+<h2>9. Limitaciones y mejoras futuras</h2>
+<ul class="compact">
+  <li>La población InAtlas es agregada a sección. El modelo dasimétrico aproxima, no mide.</li>
+  <li><code>numberOfDwellings</code> de Catastro no diferencia entre viviendas habitadas y vacías.</li>
+  <li>Las 990 viviendas residenciales sin <code>numberOfDwellings</code> (solares, en construcción) quedan fuera del modelo de viviendas; entran sin embargo en el de área.</li>
+  <li>Posible mejora: cruzar con el padrón municipal (cuando esté disponible vía GIE / Gerencia de Urbanismo) para conteo censal exacto por edificio.</li>
+  <li>Posible mejora: distinguir viviendas habitadas / vacías (INE Censo 2021 a manzana).</li>
+</ul>
+
+<h2>10. Reproducibilidad</h2>
+<p>Todos los pasos del cruce de datos son scripts independientes en la carpeta del visor:</p>
+<ul class="compact">
+  <li><code>_step1_filtrar_portales.py</code> — Python plano, parsea GML Catastro y aplica filtros.</li>
+  <li>Comando MCP-QGIS al <code>QgsSpatialIndex</code> — spatial join contra secciones censales.</li>
+  <li><code>_step2_validacion_estadistica.py</code> — contraste anual del visor contra INE y Anuario Estadístico (§8).</li>
+  <li><code>server.py</code> — micro-servidor para servir estáticos y conversión GPKG.</li>
+  <li><code>index.html</code> — visor completo (un único fichero, ~50 KB).</li>
+</ul>
+<p>Para actualizar Catastro basta re-descargar el ZIP del ATOM
+   (<code>https://www.catastro.hacienda.gob.es/INSPIRE/Buildings/41/41900-SEVILLA/A.ES.SDGC.BU.41900.zip</code>)
+   y volver a lanzar el paso 1.</p>
+
+<h2>11. Cambios de la versión 1.5 (interfaz)</h2>
+<p>
+  La v1.5 no modifica datos, metodología ni cálculos respecto a la v1.4: es un
+  rediseño de interfaz dirigido a <b>resolver la confusión del usuario ante las
+  tres cifras de población</b> (§8.8). El usuario veía las tres sin jerarquía y no
+  sabía cuál era la oficial. Cambios:
+</p>
+<ul class="compact">
+  <li><b>Cifra oficial INE por defecto.</b> El visor arranca en modo «Padrón INE 2025» (700.324 hab.), no en InAtlas crudo como en versiones anteriores.</li>
+  <li><b>Badge permanente bajo el KPI de población.</b> Indica siempre la fuente activa: azul «Cifra oficial · Padrón INE 1-ene-2025» en el modo por defecto; naranja de advertencia «Dato crudo InAtlas · subestima ≈−4,3 %, solo comparativa» al cambiar a InAtlas.</li>
+  <li><b>Selector de fuente reordenado.</b> «Oficial · Padrón INE 2025» como opción primaria; «InAtlas (crudo)» degradado a un bloque <i>Avanzado · solo comparativa</i>, con su explicación de qué es y por qué subestima.</li>
+  <li><b>Nueva capa «Distritos · población INE 2025».</b> Los 11 distritos con borde carmesí corporativo (#A6093D); al pasar el ratón, <i>tooltip</i> con la población; al hacer clic, <i>popup</i> con la población oficial INE del distrito (alineada al cierre de 700.324) y su número de secciones censales.</li>
+  <li><b>Mapa base claro (CARTO Light) por defecto</b> en lugar del oscuro.</li>
+  <li><b>Aclaración explícita</b> en panel y ayuda de que el cambio de fuente solo afecta al recuento de población y nunca a las variables sociodemográficas de InAtlas.</li>
+</ul>
+<div class="box info">
+  La versión <b>v1.4</b> (recuento solo con datos INE, sin InAtlas) se conserva como
+  variante independiente para quien necesite exclusivamente la cifra oficial. La
+  <b>v1.5</b> mantiene toda la riqueza de InAtlas (≈170 variables, incluidos
+  extranjeros, estructura de edad detallada, presencia diaria y gasto) y
+  solo reordena la jerarquía del recuento de población.
+</div>
+
+<div class="footnote">
+  Documento generado para uso interno · Junio 2026 · Visor de impacto poblacional v1.5.<br>
+  Fuentes y código fuente disponibles en la carpeta del proyecto.<br><br>
+  <b>p11-IDE</b>
+</div>
+
+</div>
+</body>
+</html>
